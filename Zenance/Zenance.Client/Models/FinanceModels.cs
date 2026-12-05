@@ -13,7 +13,8 @@ public sealed record TransactionDto(
     long AmountCents,
     int Quantity,
     string TransactionDate,
-    string Description);
+    string Description,
+    string? ExpenseName);
 
 public sealed record CreditTransactionDto(
     int Id,

@@ -31,31 +31,33 @@
 	</form>
 </section>
 
-<section class="dashboard-panel">
-	<div class="panel-heading"><div><p class="eyebrow">ACCOUNT OVERVIEW</p><h2>@_accounts.Count account(s)</h2></div><strong class="section-total">@Currency(_accounts.Sum(account => account.BalanceCents))</strong></div>
-	@if (_accounts.Count == 0 && _error is null)
-	{
-		<p class="empty-state-inline">No accounts yet. Add one above to get started.</p>
-	}
-	else
-	{
-		<div class="account-grid">
+@if (_accounts.Count == 0 && _error is null)
+{
+	<section class="empty-accounts"><span class="empty-card-icon" aria-hidden="true">▤</span><h2>Your wallet is ready</h2><p>Add your first account to see its card and track your current money.</p></section>
+}
+else if (_accounts.Count > 0)
+{
+	<section class="wallet-overview">
+		<div class="wallet-total"><span class="total-icon" aria-hidden="true">₱</span><div><span class="total-label">Total across @_accounts.Count account(s)</span><strong>@Currency(_accounts.Sum(account => account.BalanceCents))</strong></div></div>
+		<div class="carousel-hint"><span>DRAG TO EXPLORE</span><span aria-hidden="true">⟵ ⟶</span></div>
+		<div class="account-carousel" role="list" aria-label="Bank accounts. Swipe or scroll horizontally to explore.">
 			@foreach (var account in _accounts)
 			{
-				<article class="finance-card account-manage-card">
-					<div class="account-card-heading"><div><p class="eyebrow">AVAILABLE BALANCE</p><h3>@account.Name</h3></div><span class="account-card-icon">◉</span></div>
-					<strong class="finance-value">@Currency(account.BalanceCents)</strong>
-					<p class="finance-note">Opening balance: @Currency(account.OpeningBalanceCents)</p>
-					@if (account.CreditLimitCents is not null)
-					{
-						<p class="finance-note">Credit limit: @Currency(account.CreditLimitCents.Value)</p>
-					}
-					<div class="inline-actions"><a class="btn btn-outline-primary" href="/accounts/@account.Id">View activity</a><button type="button" class="btn btn-outline-secondary" @onclick="() => BeginEdit(account)">Edit credit limit</button></div>
-				</article>
+				<div class="account-card-wrapper" role="listitem">
+					<a class="bank-card @CardClass(account.Name)" href="/accounts/@account.Id" aria-label="Open @account.Name, balance @Currency(account.BalanceCents)">
+						<span class="card-glow"></span>
+						<span class="card-topline"><strong>@account.Name</strong><span class="card-symbol" aria-hidden="true">◉</span></span>
+						<span class="card-chip" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+						<span class="card-balance-label">AVAILABLE BALANCE</span>
+						<strong class="card-balance">@CardCurrency(account.BalanceCents)</strong>
+						<span class="card-footline"><span>ZENANCE PERSONAL</span><span>VIEW ACCOUNT ↗</span></span>
+					</a>
+					<button type="button" class="btn btn-sm btn-outline-secondary account-limit-button" @onclick="() => BeginEdit(account)">Edit credit limit</button>
+				</div>
 			}
 		</div>
-	}
-</section>
+	</section>
+}
 
 @if (_editingAccount is not null)
 {
@@ -169,4 +171,18 @@
 	private static bool ValidAmount(decimal amount, bool allowZero = false) => amount <= 999999999999.99m && (allowZero ? amount >= 0 : amount > 0) && amount == decimal.Round(amount, 2);
 	private static long ToCents(decimal amount) => decimal.ToInt64(amount * 100m);
 	private static string Currency(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
+	private static string CardCurrency(long cents) => Currency(cents).Replace("₱", "₱\u202F", StringComparison.Ordinal);
+	private static string CardClass(string name)
+	{
+		var value = name.Trim().ToLowerInvariant();
+		if (value.Contains("gcash")) return "bank-gcash";
+		if (value.Contains("maya")) return "bank-maya";
+		if (value.Contains("maribank")) return "bank-maribank";
+		if (value.Contains("unionbank")) return "bank-unionbank";
+		if (value.Contains("bpi")) return "bank-bpi";
+		if (value.Contains("bdo")) return "bank-bdo";
+		if (value.Contains("gotyme")) return "bank-gotyme";
+		if (value.Contains("seabank")) return "bank-seabank";
+		return "bank-default";
+	}
 }

@@ -7,152 +7,115 @@
 
 <div class="dashboard-heading">
 	<div>
-		<p class="eyebrow">PERSONAL FINANCE</p>
+		<p class="eyebrow">@DateTime.Today.ToString("dddd, MMMM d", CultureInfo.GetCultureInfo("en-PH")).ToUpperInvariant()</p>
 		<h1>Your money, in focus.</h1>
-		<p class="page-intro">Your Cloudflare finance data, loaded securely through the Zenance API.</p>
+		<p class="page-intro">A little more clarity about where your money goes.</p>
 	</div>
+	<button type="button" class="dashboard-add-expense" aria-label="Add expense" title="Add expense" @onclick="OpenTransactionForm">+</button>
 </div>
 
 @if (_isLoading)
 {
-	<section class="dashboard-panel" aria-live="polite">
-		<p class="empty-state-inline">Loading your finance data…</p>
-	</section>
+	<section class="dashboard-panel" aria-live="polite"><p class="empty-state-inline">Loading your finance data…</p></section>
 }
 else if (_errorMessage is not null)
 {
 	<section class="dashboard-panel connection-error" role="alert">
-		<div class="panel-heading">
-			<div>
-				<p class="eyebrow">FINANCE DATA UNAVAILABLE</p>
-				<h2>We couldn’t load your dashboard</h2>
-			</div>
-		</div>
+		<div class="panel-heading"><div><p class="eyebrow">FINANCE DATA UNAVAILABLE</p><h2>We couldn’t load your dashboard</h2></div></div>
 		<p class="empty-state-inline">@_errorMessage</p>
 		<button class="btn btn-primary" @onclick="LoadAsync">Try again</button>
 	</section>
 }
 else
 {
-	<section class="balance-hero" aria-label="Finance account summary">
+	<section class="balance-hero" aria-label="Current balance across all accounts">
 		<div class="balance-orb balance-orb-one"></div>
 		<div class="balance-orb balance-orb-two"></div>
 		<div class="balance-topline">
-			<span class="balance-label">Zenance · Cloud</span>
-			<span class="currency-chip">CONNECTED · SECURE</span>
+			<span class="balance-label">Personal · All accounts</span>
+			<button type="button" class="balance-visibility-toggle" @onclick="ToggleCurrentMoneyVisibility" aria-label="@(_hideCurrentMoney ? "Show current money" : "Hide current money")" title="@(_hideCurrentMoney ? "Show current money" : "Hide current money")"><span aria-hidden="true">@(_hideCurrentMoney ? "◎" : "◉")</span></button>
 		</div>
-		<p class="balance-caption">Combined bank account balance</p>
-		<strong class="balance-amount">@FormatAmount(_accounts.Sum(account => account.BalanceCents))</strong>
+		<p class="balance-caption">Current money</p>
+		<strong class="balance-amount">@(_hideCurrentMoney ? "-----" : FormatAmount(_accounts.Sum(account => account.BalanceCents)))</strong>
 		<div class="balance-bottomline">
-			<span>@_accounts.Count account(s) · D1</span>
-			<span>Cloud finance workspace</span>
+			<a class="accounts-chip" href="/accounts"><span aria-hidden="true">▤</span> @_accounts.Count account(s)</a>
+			<span class="currency-chip">PHP <span aria-hidden="true">⌄</span></span>
 		</div>
 	</section>
 
-	<section class="dashboard-panel">
-		<div class="panel-heading">
-			<div>
-				<p class="eyebrow">YOUR ACCOUNTS</p>
-				<h2>Account overview</h2>
-			</div>
-		</div>
-		@if (_accounts.Count == 0)
-		{
-			<p class="empty-state-inline">No bank accounts were found.</p>
-		}
-		else
-		{
-			<div class="finance-grid">
-				@foreach (var account in _accounts)
-				{
-					<article class="finance-card">
-						<h3><a href="/accounts/@account.Id">@account.Name</a></h3>
-						<p class="finance-value">@FormatAmount(account.BalanceCents)</p>
-						@if (account.CreditLimitCents is not null)
-						{
-							<p class="finance-note">Credit limit: @FormatAmount(account.CreditLimitCents.Value)</p>
-						}
-					</article>
-				}
-			</div>
-		}
-	</section>
-
-	<section class="dashboard-panel">
-		<div class="panel-heading">
-			<div>
-				<p class="eyebrow">LATEST ACTIVITY</p>
-				<h2>Bank transactions</h2>
-			</div>
-		</div>
+	<section class="dashboard-panel transactions-panel transactions-expanded">
+		<div class="panel-heading"><div><p class="eyebrow">YOUR ACCOUNT ACTIVITY</p><h2>Transactions</h2></div><a class="text-action" href="/transactions">See all <span aria-hidden="true">↗</span></a></div>
 		@if (_transactions.Count == 0)
 		{
-			<p class="empty-state-inline">No bank transactions were found.</p>
+			<p class="empty-state-inline">Your expenses, deposits, withdrawals and transfers will show up here.</p>
 		}
 		else
 		{
-			<div class="finance-list">
-				@foreach (var transaction in _transactions.OrderByDescending(item => item.TransactionDate).ThenByDescending(item => item.Id).Take(8))
+			<div class="transaction-list">
+				@foreach (var transaction in _transactions)
 				{
-					<article class="finance-list-row">
-						<div>
-							<strong>@TransactionLabel(transaction.Type)</strong>
-							<p>
-								@TransactionAccounts(transaction)
-								@if (!string.IsNullOrWhiteSpace(transaction.Description))
-								{
-									<span> · @transaction.Description</span>
-								}
-							</p>
-						</div>
-						<div class="finance-row-value">
-							<strong>@FormatAmount(transaction.AmountCents)</strong>
-							<time datetime="@transaction.TransactionDate">@transaction.TransactionDate</time>
-						</div>
-					</article>
-				}
-			</div>
-		}
-	</section>
-
-	<section class="dashboard-panel">
-		<div class="panel-heading">
-			<div>
-				<p class="eyebrow">PAY PERIODS</p>
-				<h2>Income and expenses</h2>
-			</div>
-		</div>
-		@if (_payPeriods.Count == 0)
-		{
-			<p class="empty-state-inline">No pay periods have been added yet.</p>
-		}
-		else
-		{
-			<div class="finance-list">
-				@foreach (var period in _payPeriods.Take(6))
-				{
-					<article class="finance-list-row">
-						<div>
-							<strong><a href="/periods/@period.Id">@PeriodLabel(period)</a></strong>
-							<p>@period.ExpenseCount expense(s)</p>
-						</div>
-						<div class="finance-row-value">
-							<strong>@FormatAmount(period.RemainingCents)</strong>
-							<small>remaining · @FormatAmount(period.EarningsCents) income</small>
-						</div>
-					</article>
+					<a class="transaction-row" href="/transactions">
+						<span class="transaction-icon @IconClass(transaction.Type)" aria-hidden="true">@Icon(transaction.Type)</span>
+						<span class="transaction-copy"><strong>@TransactionTitle(transaction)</strong><small>@TransactionDetail(transaction)</small></span>
+						<span class="transaction-amount @(transaction.Type == "deposit" ? "transaction-positive" : string.Empty)">@TransactionAmount(transaction)</span>
+					</a>
 				}
 			</div>
 		}
 	</section>
 }
 
+@if (_showTransactionForm && !_isLoading && _errorMessage is null)
+{
+	<div class="dialog-backdrop" @onclick="CloseTransactionForm">
+		<section class="dialog-card dashboard-transaction-dialog" role="dialog" aria-modal="true" aria-labelledby="quick-expense-title" @onclick:stopPropagation="true">
+			<div class="panel-heading"><div><p class="eyebrow">ACCOUNT ACTIVITY</p><h2 id="quick-expense-title">Add a transaction</h2></div><button type="button" class="dialog-close" aria-label="Close" @onclick="CloseTransactionForm">×</button></div>
+			@if (_formError is not null) { <div class="notice notice-error" role="alert">@_formError</div> }
+			@if (_accounts.Count == 0) { <p class="empty-state-inline">Add an account before recording a transaction.</p><a class="btn btn-primary" href="/accounts">Add account</a> }
+			else
+			{
+				<form class="form-grid" @onsubmit="SaveTransactionAsync" @onsubmit:preventDefault>
+					<label>Transaction type<select class="form-select" @bind="_transactionType"><option value="purchase">Expense</option><option value="withdrawal">Withdrawal</option><option value="deposit">Money added</option><option value="transfer">Transfer</option></select></label>
+					@if (_transactionType == "deposit")
+					{
+						<label>Deposit to<select class="form-select" @bind="_toAccountId"><option value="">Choose account</option>@foreach (var account in _accounts) { <option value="@account.Id">@account.Name</option> }</select></label>
+					}
+					else
+					{
+						<label>From account<select class="form-select" @bind="_fromAccountId"><option value="">Choose account</option>@foreach (var account in _accounts) { <option value="@account.Id">@account.Name</option> }</select></label>
+					}
+					@if (_transactionType == "transfer")
+					{
+						<label>Transfer to<select class="form-select" @bind="_toAccountId"><option value="">Choose account</option>@foreach (var account in _accounts) { <option value="@account.Id">@account.Name</option> }</select></label>
+					}
+					<label>Amount (PHP)<input class="form-control" type="number" min="0.01" step="0.01" @bind="_amount" required /></label>
+					@if (_transactionType == "purchase") { <label>Quantity<input class="form-control" type="number" min="1" max="100000" step="1" @bind="_quantity" required /></label> }
+					<label>Date<input class="form-control" type="date" @bind="_date" required /></label>
+					<label>Description<input class="form-control" maxlength="200" @bind="_description" /></label>
+					<div class="inline-actions"><button class="btn btn-primary" type="submit" disabled="@_isSaving">@(_isSaving ? "Saving…" : "Save transaction")</button><button class="btn btn-outline-secondary" type="button" @onclick="CloseTransactionForm">Cancel</button></div>
+				</form>
+			}
+		</section>
+	</div>
+}
+
 @code {
+	private static readonly CultureInfo PhilippineCulture = CultureInfo.GetCultureInfo("en-PH");
 	private bool _isLoading = true;
+	private bool _hideCurrentMoney;
+	private bool _showTransactionForm;
+	private bool _isSaving;
 	private string? _errorMessage;
+	private string? _formError;
 	private List<AccountDto> _accounts = [];
 	private List<TransactionDto> _transactions = [];
-	private List<PayPeriodDto> _payPeriods = [];
+	private string _transactionType = "purchase";
+	private int? _fromAccountId;
+	private int? _toAccountId;
+	private int _quantity = 1;
+	private decimal _amount;
+	private DateOnly _date = DateOnly.FromDateTime(DateTime.Today);
+	private string _description = string.Empty;
 
 	protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -160,58 +123,83 @@ else
 	{
 		_isLoading = true;
 		_errorMessage = null;
-
+		_accounts = [];
+		_transactions = [];
 		try
 		{
 			var accountsTask = Api.GetAsync<List<AccountDto>>("api/accounts");
 			var transactionsTask = Api.GetAsync<List<TransactionDto>>("api/transactions");
-			var periodsTask = Api.GetAsync<List<PayPeriodDto>>("api/pay-periods");
-			await Task.WhenAll(accountsTask, transactionsTask, periodsTask);
-
+			await Task.WhenAll(accountsTask, transactionsTask);
 			_accounts = accountsTask.Result ?? throw new JsonException("The accounts response was empty.");
-			_transactions = transactionsTask.Result ?? throw new JsonException("The transactions response was empty.");
-			_payPeriods = periodsTask.Result ?? throw new JsonException("The pay periods response was empty.");
+			_transactions = (transactionsTask.Result ?? throw new JsonException("The transactions response was empty."))
+				.OrderByDescending(item => item.TransactionDate).ThenByDescending(item => item.Id).Take(6).ToList();
 		}
-		catch (FinanceApiException exception)
-		{
-			_errorMessage = exception.Message;
-		}
-		catch (HttpRequestException)
-		{
-			_errorMessage = "The protected finance API could not be reached. Check your connection and try again.";
-		}
-		catch (JsonException)
-		{
-			_errorMessage = "The API returned an unexpected response. Check that the latest Pages deployment completed successfully.";
-		}
-		finally
-		{
-			_isLoading = false;
-		}
+		catch (FinanceApiException exception) { _errorMessage = exception.Message; }
+		catch (HttpRequestException) { _errorMessage = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (JsonException) { _errorMessage = "The API returned an unexpected response. Check that the latest Pages deployment completed successfully."; }
+		finally { _isLoading = false; }
 	}
 
-	private static string FormatAmount(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
+	private void ToggleCurrentMoneyVisibility() => _hideCurrentMoney = !_hideCurrentMoney;
+	private void OpenTransactionForm() { _formError = null; _showTransactionForm = true; }
+	private void CloseTransactionForm() { _showTransactionForm = false; _formError = null; }
 
-	private static string TransactionLabel(string type) => type switch
+	private async Task SaveTransactionAsync()
 	{
-		"deposit" => "Deposit",
-		"withdrawal" => "Withdrawal",
-		"transfer" => "Transfer",
-		"purchase" => "Purchase",
-		_ => "Transaction"
-	};
-
-	private static string TransactionAccounts(TransactionDto transaction) => transaction.Type switch
-	{
-		"deposit" => transaction.ToAccountName ?? "Account",
-		"transfer" => $"{transaction.FromAccountName ?? "Account"} → {transaction.ToAccountName ?? "Account"}",
-		_ => transaction.FromAccountName ?? "Account"
-	};
-
-	private static string PeriodLabel(PayPeriodDto period)
-	{
-		var month = CultureInfo.GetCultureInfo("en-PH").DateTimeFormat.GetMonthName(period.Month);
-		return $"{month} {period.Year} · {(period.Half == 1 ? "first" : "second")} half";
+		_formError = null;
+		if (_amount <= 0 || _amount > 999999999999.99m || _amount != decimal.Round(_amount, 2)) { _formError = "Enter a valid amount with no more than two decimal places."; return; }
+		if (_transactionType != "deposit" && _fromAccountId is null) { _formError = "Choose the source account."; return; }
+		if ((_transactionType == "deposit" || _transactionType == "transfer") && _toAccountId is null) { _formError = "Choose the destination account."; return; }
+		if (_transactionType == "transfer" && _fromAccountId == _toAccountId) { _formError = "Choose two different accounts for a transfer."; return; }
+		if (_transactionType == "purchase" && _quantity is < 1 or > 100000) { _formError = "Enter a quantity from 1 to 100,000."; return; }
+		_isSaving = true;
+		try
+		{
+			await Api.PostAsync<IdResponse>("api/transactions", new
+			{
+				type = _transactionType,
+				fromAccountId = _fromAccountId,
+				toAccountId = _toAccountId,
+				amountCents = decimal.ToInt64(_amount * 100m),
+				quantity = _transactionType == "purchase" ? _quantity : 1,
+				transactionDate = _date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+				description = _description.Trim()
+			});
+			_amount = 0;
+			_quantity = 1;
+			_description = string.Empty;
+			_fromAccountId = null;
+			_toAccountId = null;
+			_showTransactionForm = false;
+			await LoadAsync();
+		}
+		catch (FinanceApiException exception) { _formError = exception.Message; }
+		catch (HttpRequestException) { _formError = "The protected finance API could not be reached. Check your connection and try again."; }
+		finally { _isSaving = false; }
 	}
 
+	private static string TransactionTitle(TransactionDto transaction) => transaction.Type switch
+	{
+		"deposit" => string.IsNullOrWhiteSpace(transaction.Description) ? "Money added" : transaction.Description,
+		"withdrawal" => transaction.ExpenseName ?? "Withdrawal",
+		"purchase" => transaction.Description,
+		"transfer" => transaction.FromAccountName is { } from && transaction.ToAccountName is { } to ? $"{from} → {to}" : "Account transfer",
+		_ => transaction.Type
+	};
+
+	private static string TransactionDetail(TransactionDto transaction)
+	{
+		var date = DateOnly.TryParse(transaction.TransactionDate, out var parsed) ? parsed.ToString("MMM d", PhilippineCulture) : transaction.TransactionDate;
+		return transaction.Type == "purchase"
+			? $"{transaction.Quantity} item(s) · {transaction.FromAccountName} · {date}"
+			: $"{(transaction.Type == "deposit" ? "Incoming" : transaction.Type)} · {date}";
+	}
+
+	private static string TransactionAmount(TransactionDto transaction) =>
+		$"{(transaction.Type == "deposit" ? "+" : transaction.Type == "transfer" ? string.Empty : "−")}{FormatAmount(transaction.AmountCents)}";
+
+	private static string IconClass(string type) => type switch { "deposit" => "incoming", "transfer" => "transfer", _ => "outgoing" };
+	private static string Icon(string type) => type switch { "deposit" => "↙", "transfer" => "↔", _ => "↗" };
+	private static string FormatAmount(long cents) => (cents / 100m).ToString("C2", PhilippineCulture);
+	private sealed record IdResponse(long Id);
 }

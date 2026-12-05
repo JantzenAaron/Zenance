@@ -165,10 +165,11 @@ async function run(context: ApiContext): Promise<Response> {
         SELECT t.id, t.type, t.from_account_id AS fromAccountId, fa.name AS fromAccountName,
           t.to_account_id AS toAccountId, ta.name AS toAccountName, t.expense_id AS expenseId,
           t.amount_cents AS amountCents, t.quantity, t.transaction_date AS transactionDate,
-          t.description
+          t.description, e.name AS expenseName
         FROM bank_transactions t
         LEFT JOIN bank_accounts fa ON fa.id = t.from_account_id
         LEFT JOIN bank_accounts ta ON ta.id = t.to_account_id
+        LEFT JOIN expenses e ON e.id = t.expense_id
         WHERE ? IS NULL OR t.from_account_id = ? OR t.to_account_id = ?
         ORDER BY t.transaction_date DESC, t.id DESC`, id, id, id);
       return json(data);
