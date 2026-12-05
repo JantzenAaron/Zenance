@@ -1,0 +1,192 @@
+@page "/periods/{PeriodId:int}"
+@using System.Globalization
+@inject FinanceApiClient Api
+
+<PageTitle>@(_period is null ? "Pay period" : PeriodName) | Zenance</PageTitle>
+<p class="back-link"><a href="/periods">← Pay periods</a></p>
+@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
+@if (_message is not null) { <div class="notice" role="status">@_message</div> }
+@if (_period is null)
+{
+	<section class="dashboard-panel"><h1>Pay period unavailable</h1><p class="empty-state-inline">This period may not exist or could not be loaded.</p><button class="btn btn-outline-primary" @onclick="LoadAsync">Try again</button></section>
+}
+else
+{
+	<div class="page-title-row"><div><p class="eyebrow">BUDGET DETAILS</p><h1>@PeriodName</h1><p class="page-intro">@PeriodRange</p></div></div>
+	<section class="finance-grid period-summary-grid">
+		<article class="finance-card"><h3>Earnings</h3><div class="finance-value">@Currency(_period.EarningsCents)</div><button class="btn btn-sm btn-outline-primary" @onclick="BeginEditEarnings">Edit earnings</button></article>
+		<article class="finance-card"><h3>Planned expenses</h3><div class="finance-value">@Currency(_period.Expenses.Sum(item => item.AmountCents))</div><p class="finance-note">@_period.Expenses.Count expense(s)</p></article>
+		<article class="finance-card"><h3>Remaining</h3><div class="finance-value">@Currency(_period.EarningsCents - _period.Expenses.Sum(item => item.AmountCents))</div><p class="finance-note">Includes paid and unpaid expenses</p></article>
+	</section>
+
+	@if (_editingEarnings)
+	{
+		<section class="dashboard-panel"><h2>Update earnings</h2><form class="form-grid" @onsubmit="SaveEarningsAsync" @onsubmit:preventDefault><label>Earnings (PHP)<input class="form-control" type="number" min="0" step="0.01" @bind="_earnings" required /></label><button class="btn btn-primary" type="submit" disabled="@_busy">Save earnings</button><button class="btn btn-outline-secondary" type="button" @onclick="() => _editingEarnings = false">Cancel</button></form></section>
+	}
+
+	<section class="dashboard-panel">
+		<div class="panel-heading"><div><p class="eyebrow">BUDGET ITEMS</p><h2>Expenses</h2></div><div class="inline-actions"><button class="btn btn-outline-primary" @onclick="CopyPreviousAsync" disabled="@_busy">Copy previous period</button><button class="btn btn-primary" @onclick="BeginAddExpense">Add expense</button></div></div>
+		@if (_period.Expenses.Count == 0) { <p class="empty-state-inline">No expenses yet. Add one or copy the previous pay period.</p> }
+		else
+		{
+			<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Due</th><th>Expense</th><th>Status</th><th class="text-end">Amount</th><th>Payment account</th><th>Actions</th></tr></thead><tbody>
+				@foreach (var expense in _period.Expenses.OrderBy(item => item.DueDate).ThenBy(item => item.Id))
+				{
+					<tr><td>@FormatDate(expense.DueDate)</td><td>@expense.Name</td><td><span class="status-pill @(expense.IsPaid ? "status-paid" : "status-pending")">@(expense.IsPaid ? "Paid" : "Pending")</span></td><td class="text-end">@Currency(expense.AmountCents)</td><td>
+						@if (!expense.IsPaid) { <select class="form-select form-select-sm payment-account-select" aria-label="Payment account for @expense.Name" @bind="_paymentAccounts[expense.Id]"><option value="">Choose account</option>@foreach (var account in _accounts) { <option value="@account.Id">@account.Name · @Currency(account.BalanceCents)</option> }</select> }
+						else { <span class="text-secondary">Paid</span> }
+					</td><td><div class="inline-actions compact-actions"><button class="btn btn-sm btn-outline-primary" @onclick="() => BeginEditExpense(expense)">Edit</button>
+						@if (!expense.IsPaid) { <button class="btn btn-sm btn-primary" @onclick="() => MarkPaidAsync(expense)" disabled="@_busy">Pay</button> }
+						else { <button class="btn btn-sm btn-outline-secondary" @onclick="() => MarkUnpaidAsync(expense)" disabled="@_busy">Undo paid</button> }
+						@if (_deleteConfirmationId == expense.Id) { <span class="delete-warning">Any recorded bank withdrawal will remain in account history.</span><button class="btn btn-sm btn-danger" @onclick="() => DeleteExpenseAsync(expense)" disabled="@_busy">Confirm delete</button><button class="btn btn-sm btn-outline-secondary" @onclick="() => _deleteConfirmationId = null">Keep</button> }
+						else { <button class="btn btn-sm btn-outline-danger" @onclick="() => _deleteConfirmationId = expense.Id">Delete</button> }
+					</div></td></tr>
+				}
+			</tbody></table></div>
+		}
+	</section>
+
+	@if (_editingExpense)
+	{
+		<div class="dialog-backdrop" @onclick="CancelExpenseEdit"><section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="expense-form-title" @onclick:stopPropagation="true">
+			<h2 id="expense-form-title">@(_expenseId.HasValue ? "Edit expense" : "Add expense")</h2>
+			<form class="form-grid" @onsubmit="SaveExpenseAsync" @onsubmit:preventDefault>
+				<label>Expense name<input class="form-control" maxlength="100" @bind="_expenseName" required /></label>
+				<label>Amount (PHP)<input class="form-control" type="number" min="0.01" step="0.01" @bind="_expenseAmount" required /></label>
+				<label>Due date<input class="form-control" type="date" @bind="_expenseDate" required /></label>
+				<label class="check-field"><input type="checkbox" @bind="_expensePaid" /> Mark as paid</label>
+				@if (_expensePaid && (!_expenseId.HasValue || _period.Expenses.Single(item => item.Id == _expenseId).IsPaid == false))
+				{
+					<label>Pay from<select class="form-select" @bind="_expensePaymentAccountId"><option value="">Choose account</option>@foreach (var account in _accounts) { <option value="@account.Id">@account.Name · @Currency(account.BalanceCents)</option> }</select></label>
+				}
+				<div class="inline-actions"><button class="btn btn-primary" type="submit" disabled="@_busy">Save expense</button><button class="btn btn-outline-secondary" type="button" @onclick="CancelExpenseEdit">Cancel</button></div>
+			</form>
+		</section></div>
+	}
+}
+
+@code {
+	[Parameter] public int PeriodId { get; set; }
+	private PayPeriodDetailDto? _period;
+	private List<AccountDto> _accounts = [];
+	private readonly Dictionary<int, int?> _paymentAccounts = [];
+	private decimal _earnings;
+	private bool _editingEarnings;
+	private bool _editingExpense;
+	private bool _expensePaid;
+	private bool _busy;
+	private int? _expenseId;
+	private int? _expensePaymentAccountId;
+	private int? _deleteConfirmationId;
+	private string _expenseName = string.Empty;
+	private decimal _expenseAmount;
+	private DateOnly _expenseDate = DateOnly.FromDateTime(DateTime.Today);
+	private string? _message;
+	private string? _error;
+
+	private string PeriodName => _period is null ? "Pay period" : $"{CultureInfo.GetCultureInfo("en-PH").DateTimeFormat.GetMonthName(_period.Month)} {_period.Year} · {(_period.Half == 1 ? "First" : "Second")} half";
+	private string PeriodRange => _period is null ? string.Empty : $"{_period.Month}/{(_period.Half == 1 ? 1 : 16)} – {_period.Month}/{(_period.Half == 1 ? 15 : DateTime.DaysInMonth(_period.Year, _period.Month))}/{_period.Year}";
+
+	protected override Task OnParametersSetAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_error = null;
+		_period = null;
+		_accounts = [];
+		_paymentAccounts.Clear();
+		try
+		{
+			_period = await Api.GetAsync<PayPeriodDetailDto>($"api/pay-periods/{PeriodId}");
+			_accounts = await Api.GetAsync<List<AccountDto>>("api/accounts");
+			_paymentAccounts.Clear();
+			foreach (var expense in _period.Expenses.Where(item => !item.IsPaid)) _paymentAccounts[expense.Id] = null;
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+	}
+
+	private void BeginEditEarnings() { _earnings = _period!.EarningsCents / 100m; _editingEarnings = true; }
+	private async Task SaveEarningsAsync()
+	{
+		if (!ValidAmount(_earnings, true)) { _error = "Enter earnings with no more than two decimal places."; return; }
+		await RunAsync(async () => { await Api.PatchAsync<IdResponse>($"api/pay-periods/{PeriodId}", new { earningsCents = ToCents(_earnings) }); _editingEarnings = false; _message = "Earnings updated."; await LoadAsync(); });
+	}
+
+	private void BeginAddExpense()
+	{
+		_expenseId = null; _expenseName = string.Empty; _expenseAmount = 0; _expensePaid = false; _expensePaymentAccountId = null;
+		_expenseDate = DateOnly.FromDateTime(DateTime.Today);
+		_editingExpense = true; _error = null;
+	}
+
+	private void BeginEditExpense(ExpenseDto expense)
+	{
+		_expenseId = expense.Id; _expenseName = expense.Name; _expenseAmount = expense.AmountCents / 100m;
+		_expensePaid = expense.IsPaid; _expensePaymentAccountId = null;
+		_expenseDate = DateOnly.TryParse(expense.DueDate, out var date) ? date : DateOnly.FromDateTime(DateTime.Today);
+		_editingExpense = true; _error = null;
+	}
+
+	private void CancelExpenseEdit() => _editingExpense = false;
+
+	private async Task SaveExpenseAsync()
+	{
+		if (!ValidAmount(_expenseAmount) || string.IsNullOrWhiteSpace(_expenseName)) { _error = "Enter a name and a valid amount with no more than two decimal places."; return; }
+		if (_expensePaid && (!_expenseId.HasValue || !_period!.Expenses.Single(item => item.Id == _expenseId).IsPaid) && _expensePaymentAccountId is null) { _error = "Choose an account to pay this expense from."; return; }
+		await RunAsync(async () =>
+		{
+			var name = _expenseName.Trim();
+			var amountCents = ToCents(_expenseAmount);
+			var dueDate = _expenseDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+			if (_expenseId.HasValue)
+			{
+				var body = new Dictionary<string, object?> { ["name"] = name, ["amountCents"] = amountCents, ["dueDate"] = dueDate, ["isPaid"] = _expensePaid };
+				if (_expensePaymentAccountId is int paymentAccountId) body["paymentAccountId"] = paymentAccountId;
+				await Api.PatchAsync<ExpenseDto>($"api/expenses/{_expenseId}", body);
+			}
+			else
+			{
+				var created = await Api.PostAsync<ExpenseDto>($"api/pay-periods/{PeriodId}/expenses", new { name, amountCents, dueDate });
+				if (_expensePaid)
+				{
+					_expenseId = created.Id;
+					_period = _period! with { Expenses = [.. _period.Expenses, created] };
+					_paymentAccounts[created.Id] = _expensePaymentAccountId;
+					await Api.PatchAsync<ExpenseDto>($"api/expenses/{created.Id}", new { isPaid = true, paymentAccountId = _expensePaymentAccountId });
+				}
+			}
+			_editingExpense = false; _message = "Expense saved."; await LoadAsync();
+		});
+	}
+
+	private async Task MarkPaidAsync(ExpenseDto expense)
+	{
+		if (!_paymentAccounts.TryGetValue(expense.Id, out var accountId) || accountId is null) { _error = $"Choose a payment account for “{expense.Name}” first."; return; }
+		await RunAsync(async () => { await Api.PatchAsync<ExpenseDto>($"api/expenses/{expense.Id}", new { isPaid = true, paymentAccountId = accountId }); _message = "Expense marked paid and recorded as a bank withdrawal."; await LoadAsync(); });
+	}
+
+	private async Task MarkUnpaidAsync(ExpenseDto expense) => await RunAsync(async () => { await Api.PatchAsync<ExpenseDto>($"api/expenses/{expense.Id}", new { isPaid = false }); _message = "Payment was undone and the linked withdrawal removed."; await LoadAsync(); });
+
+	private async Task DeleteExpenseAsync(ExpenseDto expense) => await RunAsync(async () => { await Api.DeleteAsync($"api/expenses/{expense.Id}"); _deleteConfirmationId = null; _message = "Expense deleted."; await LoadAsync(); });
+
+	private async Task CopyPreviousAsync() => await RunAsync(async () => { var result = await Api.PostAsync<CopyResponse>($"api/pay-periods/{PeriodId}/copy-previous", new { }); _message = $"Copied {result.CopiedCount} expense(s) from the previous period."; await LoadAsync(); });
+
+	private async Task RunAsync(Func<Task> action)
+	{
+		_error = null; _busy = true;
+		try { await action(); }
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		finally { _busy = false; }
+	}
+
+	private static bool ValidAmount(decimal amount, bool allowZero = false) => amount <= 999999999999.99m && (allowZero ? amount >= 0 : amount > 0) && amount == decimal.Round(amount, 2);
+	private static long ToCents(decimal amount) => decimal.ToInt64(amount * 100m);
+	private static string Currency(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
+	private static string FormatDate(string value) => DateOnly.TryParse(value, out var date) ? date.ToString("MMM d, yyyy", CultureInfo.GetCultureInfo("en-PH")) : value;
+	private sealed record IdResponse(int Id, long? EarningsCents = null);
+	private sealed record CopyResponse(int CopiedCount);
+}

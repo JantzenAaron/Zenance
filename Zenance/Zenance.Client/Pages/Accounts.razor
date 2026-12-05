@@ -1,0 +1,172 @@
+@page "/accounts"
+@using System.Globalization
+@inject FinanceApiClient Api
+
+<PageTitle>Bank accounts | Zenance</PageTitle>
+
+<div class="page-title-row">
+	<div><p class="eyebrow">YOUR MONEY</p><h1>Bank accounts</h1><p class="page-intro">See balances, manage credit limits, and open account activity.</p></div>
+</div>
+
+@if (_message is not null)
+{
+	<div class="notice" role="status">@_message</div>
+}
+@if (_error is not null)
+{
+	<div class="notice notice-error" role="alert">@_error</div>
+}
+
+<section class="dashboard-panel">
+	<h2>Add an account</h2>
+	<form class="form-grid" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+		<label>Bank or account name<input class="form-control" @bind="_name" maxlength="100" required /></label>
+		<label>Starting balance (PHP)<input class="form-control" type="number" min="0" step="0.01" @bind="_openingBalance" required /></label>
+		<label class="check-field"><input type="checkbox" @bind="_includeCreditLimit" /> Add a credit limit</label>
+		@if (_includeCreditLimit)
+		{
+			<label>Credit limit (PHP)<input class="form-control" type="number" min="0.01" step="0.01" @bind="_creditLimit" required /></label>
+		}
+		<button class="btn btn-primary" type="submit" disabled="@_busy">Add account</button>
+	</form>
+</section>
+
+<section class="dashboard-panel">
+	<div class="panel-heading"><div><p class="eyebrow">ACCOUNT OVERVIEW</p><h2>@_accounts.Count account(s)</h2></div><strong class="section-total">@Currency(_accounts.Sum(account => account.BalanceCents))</strong></div>
+	@if (_accounts.Count == 0 && _error is null)
+	{
+		<p class="empty-state-inline">No accounts yet. Add one above to get started.</p>
+	}
+	else
+	{
+		<div class="account-grid">
+			@foreach (var account in _accounts)
+			{
+				<article class="finance-card account-manage-card">
+					<div class="account-card-heading"><div><p class="eyebrow">AVAILABLE BALANCE</p><h3>@account.Name</h3></div><span class="account-card-icon">◉</span></div>
+					<strong class="finance-value">@Currency(account.BalanceCents)</strong>
+					<p class="finance-note">Opening balance: @Currency(account.OpeningBalanceCents)</p>
+					@if (account.CreditLimitCents is not null)
+					{
+						<p class="finance-note">Credit limit: @Currency(account.CreditLimitCents.Value)</p>
+					}
+					<div class="inline-actions"><a class="btn btn-outline-primary" href="/accounts/@account.Id">View activity</a><button type="button" class="btn btn-outline-secondary" @onclick="() => BeginEdit(account)">Edit credit limit</button></div>
+				</article>
+			}
+		</div>
+	}
+</section>
+
+@if (_editingAccount is not null)
+{
+	<div class="dialog-backdrop" @onclick="CancelEdit">
+		<section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="edit-limit-title" @onclick:stopPropagation="true">
+			<h2 id="edit-limit-title">Credit limit · @_editingAccount.Name</h2>
+			<form @onsubmit="SaveCreditLimitAsync" @onsubmit:preventDefault>
+				<label class="check-field"><input type="checkbox" @bind="_editingHasLimit" /> This account has a credit facility</label>
+				@if (_editingHasLimit)
+				{
+					<label>Credit limit (PHP)<input class="form-control" type="number" min="0.01" step="0.01" @bind="_editingLimit" required /></label>
+				}
+				<p class="form-help">The limit cannot be lower than the current outstanding credit balance.</p>
+				<div class="inline-actions"><button class="btn btn-outline-secondary" type="button" @onclick="CancelEdit">Cancel</button><button class="btn btn-primary" type="submit" disabled="@_busy">Save limit</button></div>
+			</form>
+		</section>
+	</div>
+}
+
+@code {
+	private List<AccountDto> _accounts = [];
+	private string _name = string.Empty;
+	private decimal _openingBalance;
+	private decimal _creditLimit;
+	private bool _includeCreditLimit;
+	private AccountDto? _editingAccount;
+	private bool _editingHasLimit;
+	private decimal _editingLimit;
+	private bool _busy;
+	private string? _message;
+	private string? _error;
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_error = null;
+		_accounts = [];
+		try { _accounts = await Api.GetAsync<List<AccountDto>>("api/accounts"); }
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+	}
+
+	private async Task CreateAsync()
+	{
+		_busy = true;
+		_error = null;
+		try
+		{
+			if (!ValidAmount(_openingBalance, allowZero: true) || (_includeCreditLimit && !ValidAmount(_creditLimit)))
+			{
+				_error = "Enter valid amounts with no more than two decimal places.";
+				return;
+			}
+			await Api.PostAsync<AccountDto>("api/accounts", new
+			{
+				name = _name.Trim(),
+				openingBalanceCents = ToCents(_openingBalance),
+				creditLimitCents = _includeCreditLimit ? ToCents(_creditLimit) : (long?)null
+			});
+			_name = string.Empty;
+			_openingBalance = 0;
+			_creditLimit = 0;
+			_includeCreditLimit = false;
+			_message = "Account added.";
+			await LoadAsync();
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		finally { _busy = false; }
+	}
+
+	private void BeginEdit(AccountDto account)
+	{
+		_editingAccount = account;
+		_editingHasLimit = account.CreditLimitCents is not null;
+		_editingLimit = (account.CreditLimitCents ?? 0) / 100m;
+		_error = null;
+	}
+
+	private void CancelEdit() => _editingAccount = null;
+
+	private async Task SaveCreditLimitAsync()
+	{
+		if (_editingAccount is null) return;
+		if (_editingHasLimit && !ValidAmount(_editingLimit))
+		{
+			_error = "Enter a valid credit limit with no more than two decimal places.";
+			return;
+		}
+		_busy = true;
+		_error = null;
+		try
+		{
+			await Api.PatchAsync<AccountDto>($"api/accounts/{_editingAccount.Id}", new
+			{
+				creditLimitCents = _editingHasLimit ? ToCents(_editingLimit) : (long?)null
+			});
+			_editingAccount = null;
+			_message = "Credit limit updated.";
+			await LoadAsync();
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		finally { _busy = false; }
+	}
+
+	private static bool ValidAmount(decimal amount, bool allowZero = false) => amount <= 999999999999.99m && (allowZero ? amount >= 0 : amount > 0) && amount == decimal.Round(amount, 2);
+	private static long ToCents(decimal amount) => decimal.ToInt64(amount * 100m);
+	private static string Currency(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
+}

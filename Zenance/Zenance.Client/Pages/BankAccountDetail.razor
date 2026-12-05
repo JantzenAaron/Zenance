@@ -1,0 +1,67 @@
+@page "/accounts/{AccountId:int}"
+@using System.Globalization
+@inject FinanceApiClient Api
+
+<PageTitle>@(_account?.Name ?? "Account") | Zenance</PageTitle>
+
+<p class="back-link"><a href="/accounts">← Bank accounts</a></p>
+@if (_error is not null) { <div class="notice notice-error" role="alert">@_error <button class="btn btn-sm btn-outline-danger ms-2" @onclick="OnParametersSetAsync">Try again</button></div> }
+@if (_account is null)
+{
+	<section class="dashboard-panel"><h1>Account not found</h1><p class="empty-state-inline">This account may have been removed or is unavailable.</p></section>
+}
+else
+{
+	<div class="page-title-row"><div><p class="eyebrow">ACCOUNT ACTIVITY</p><h1>@_account.Name</h1><p class="page-intro">Current balance · @Currency(_account.BalanceCents)</p></div></div>
+	<div class="inline-actions account-detail-actions"><a class="btn btn-primary" href="/transactions?accountId=@AccountId">Add transaction</a><a class="btn btn-outline-secondary" href="/credits">Credit management</a></div>
+	<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">DEBIT ACTIVITY</p><h2>Transactions</h2></div></div>
+		@if (_transactions.Count == 0) { <p class="empty-state-inline">No account activity recorded yet.</p> }
+		else
+		{
+			<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Quantity</th><th class="text-end">Amount</th></tr></thead><tbody>
+				@foreach (var transaction in _transactions)
+				{
+					var incoming = transaction.Type == "deposit" || (transaction.Type == "transfer" && transaction.ToAccountId == AccountId);
+					<tr><td>@FormatDate(transaction.TransactionDate)</td><td>@(string.IsNullOrWhiteSpace(transaction.Description) ? transaction.Type : transaction.Description)</td><td>@transaction.Type</td><td>@(transaction.Type == "purchase" ? transaction.Quantity : "—")</td><td class="text-end @(incoming ? "amount-positive" : "")">@(incoming ? "+" : "−")@Currency(transaction.AmountCents)</td></tr>
+				}
+			</tbody></table></div>
+		}
+	</section>
+	@if (_account.CreditLimitCents is not null)
+	{
+		<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">CREDIT ACTIVITY</p><h2>Credit facility · limit @Currency(_account.CreditLimitCents.Value)</h2></div><a href="/credits">Manage credit</a></div>
+			@if (_creditTransactions.Count == 0) { <p class="empty-state-inline">No credit activity yet.</p> }
+			else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="text-end">Amount</th></tr></thead><tbody>@foreach (var item in _creditTransactions) { <tr><td>@FormatDate(item.TransactionDate)</td><td>@(string.IsNullOrWhiteSpace(item.Description) ? item.Type : item.Description)</td><td>@item.Type</td><td class="text-end">@Currency(item.AmountCents)</td></tr> }</tbody></table></div> }
+		</section>
+	}
+}
+
+@code {
+	[Parameter] public int AccountId { get; set; }
+	private AccountDto? _account;
+	private List<TransactionDto> _transactions = [];
+	private List<CreditTransactionDto> _creditTransactions = [];
+	private string? _error;
+
+	protected override async Task OnParametersSetAsync()
+	{
+		_error = null;
+		_account = null;
+		_transactions = [];
+		_creditTransactions = [];
+		try
+		{
+			var accounts = await Api.GetAsync<List<AccountDto>>("api/accounts");
+			_account = accounts.SingleOrDefault(item => item.Id == AccountId);
+			if (_account is null) return;
+			_transactions = await Api.GetAsync<List<TransactionDto>>($"api/transactions?accountId={AccountId}");
+			_creditTransactions = await Api.GetAsync<List<CreditTransactionDto>>($"api/credit-transactions?accountId={AccountId}");
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+	}
+
+	private static string Currency(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
+	private static string FormatDate(string value) => DateOnly.TryParse(value, out var date) ? date.ToString("MMM d, yyyy", CultureInfo.GetCultureInfo("en-PH")) : value;
+}

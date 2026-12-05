@@ -170,7 +170,7 @@ async function run(context: ApiContext): Promise<Response> {
         LEFT JOIN bank_accounts fa ON fa.id = t.from_account_id
         LEFT JOIN bank_accounts ta ON ta.id = t.to_account_id
         WHERE ? IS NULL OR t.from_account_id = ? OR t.to_account_id = ?
-        ORDER BY t.transaction_date DESC, t.id DESC LIMIT 500`, id, id, id);
+        ORDER BY t.transaction_date DESC, t.id DESC`, id, id, id);
       return json(data);
     }
 
@@ -230,7 +230,7 @@ async function run(context: ApiContext): Promise<Response> {
           c.transaction_date AS transactionDate, c.description
         FROM credit_transactions c JOIN bank_accounts a ON a.id = c.bank_account_id
         WHERE ? IS NULL OR c.bank_account_id = ?
-        ORDER BY c.transaction_date DESC, c.id DESC LIMIT 500`, id, id));
+        ORDER BY c.transaction_date DESC, c.id DESC`, id, id));
     }
 
     if (method === "POST") {

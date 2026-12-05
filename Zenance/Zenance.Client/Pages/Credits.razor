@@ -1,0 +1,157 @@
+@page "/credits"
+@using System.Globalization
+@inject FinanceApiClient Api
+
+<PageTitle>Credit | Zenance</PageTitle>
+<div class="page-title-row"><div><p class="eyebrow">CREDIT MANAGEMENT</p><h1>Credit &amp; pending payments</h1><p class="page-intro">Track card limits, purchases, and outstanding balances.</p></div></div>
+@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
+@if (_message is not null) { <div class="notice" role="status">@_message</div> }
+
+@if (_facilities.Count == 0 && _error is null)
+{
+	<section class="dashboard-panel"><h2>No credit facilities yet</h2><p class="empty-state-inline">Open an account and add a credit limit to activate its credit facility.</p><a class="btn btn-primary" href="/accounts">Manage accounts</a></section>
+}
+else if (_facilities.Count > 0)
+{
+	<div class="account-grid">
+		@foreach (var facility in _facilities)
+		{
+			<article class="dashboard-panel credit-facility-card">
+				<div class="panel-heading"><div><p class="eyebrow">@facility.Account.Name</p><h2>Credit facility</h2></div><a href="/accounts/@facility.Account.Id">Account ↗</a></div>
+				<div class="credit-metrics"><div><span>Credit limit</span><strong>@Currency(facility.Limit)</strong></div><div><span>Outstanding</span><strong class="credit-owing">@Currency(facility.Outstanding)</strong></div><div><span>Available</span><strong>@Currency(Math.Max(0, facility.Limit - facility.Outstanding))</strong></div></div>
+				<div class="inline-actions"><button class="btn btn-outline-primary" @onclick="() => OpenCharge(facility)">Add purchase</button>@if (facility.Outstanding > 0) { <button class="btn btn-primary" @onclick="() => OpenPayment(facility)">Make payment</button> }</div>
+			</article>
+		}
+	</div>
+
+	@if (_selected is not null)
+	{
+		<section class="dashboard-panel">
+			<div class="panel-heading"><div><p class="eyebrow">@_selected.Account.Name</p><h2>@(_mode == "charge" ? "Record credit purchase" : "Make a credit payment")</h2></div><button class="btn btn-outline-secondary" @onclick="CloseForm">Cancel</button></div>
+			@if (_mode == "payment") { <p class="form-help">Payment will be debited from this same account’s available bank balance (@Currency(_selected.Account.BalanceCents)).</p> }
+			<form class="form-grid" @onsubmit="SaveCreditAsync" @onsubmit:preventDefault>
+				@if (_mode == "payment")
+				{
+					<label>Apply to purchase (optional)
+						<select class="form-select" @bind="_chargeId" @bind:after="OnChargeChanged"><option value="">Apply to overall balance</option>@foreach (var pending in PendingFor(_selected.Account.Id)) { <option value="@pending.Charge.Id">@pending.Charge.Description · @Currency(pending.Remaining) due</option> }</select>
+					</label>
+				}
+				<label>Description<input class="form-control" @bind="_description" maxlength="200" placeholder="Groceries" required /></label>
+				<label>Amount (PHP)<input class="form-control" type="number" min="0.01" step="0.01" @bind="_amount" required /></label>
+				<label>Date<input class="form-control" type="date" @bind="_date" required /></label>
+				<button class="btn btn-primary" type="submit" disabled="@_busy">@(_mode == "charge" ? "Record purchase" : "Record payment")</button>
+			</form>
+		</section>
+	}
+
+	<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">OUTSTANDING BALANCES</p><h2>Pending credit purchases</h2></div><strong class="section-total">@Currency(_facilities.Sum(item => item.Outstanding))</strong></div>
+		@if (_pending.Count == 0) { <p class="empty-state-inline">You have no pending credit payments.</p> }
+		else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Credit account</th><th>Purchase</th><th class="text-end">Remaining</th><th></th></tr></thead><tbody>@foreach (var row in _pending) { <tr><td>@FormatDate(row.Charge.TransactionDate)</td><td>@row.Charge.BankAccountName</td><td>@row.Charge.Description</td><td class="text-end credit-owing">@Currency(row.Remaining)</td><td><button class="btn btn-sm btn-outline-primary" @onclick="() => OpenPayment(_facilities.Single(item => item.Account.Id == row.Charge.BankAccountId))">Pay</button></td></tr> }</tbody></table></div> }
+	</section>
+
+	<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">CREDIT HISTORY</p><h2>Recent credit activity</h2></div></div>
+		@if (_activity.Count == 0) { <p class="empty-state-inline">Credit purchases and payments will appear here.</p> }
+		else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th class="text-end">Amount</th></tr></thead><tbody>@foreach (var item in _activity) { <tr><td>@FormatDate(item.TransactionDate)</td><td>@item.BankAccountName</td><td>@(string.IsNullOrWhiteSpace(item.Description) ? item.Type : item.Description)</td><td>@(item.Type == "charge" ? "Credit purchase" : "Payment")</td><td class="text-end">@(item.Type == "charge" ? "−" : "+")@Currency(item.AmountCents)</td></tr> }</tbody></table></div> }
+	</section>
+}
+
+@code {
+	private List<AccountDto> _accounts = [];
+	private List<CreditTransactionDto> _activity = [];
+	private List<Facility> _facilities = [];
+	private List<PendingCredit> _pending = [];
+	private Facility? _selected;
+	private string _mode = "charge";
+	private string _description = string.Empty;
+	private decimal _amount;
+	private DateOnly _date = DateOnly.FromDateTime(DateTime.Today);
+	private int? _chargeId;
+	private bool _busy;
+	private string? _message;
+	private string? _error;
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_error = null;
+		_accounts = [];
+		_activity = [];
+		_facilities = [];
+		_pending = [];
+		try
+		{
+			_accounts = await Api.GetAsync<List<AccountDto>>("api/accounts");
+			_activity = await Api.GetAsync<List<CreditTransactionDto>>("api/credit-transactions");
+			_facilities = _accounts.Where(item => item.CreditLimitCents.HasValue).Select(account => new Facility(account, account.CreditLimitCents!.Value, Math.Max(0, _activity.Where(item => item.BankAccountId == account.Id).Sum(item => item.Type == "charge" ? item.AmountCents : -item.AmountCents)))).ToList();
+			BuildPending();
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+	}
+
+	private void BuildPending()
+	{
+		_pending = [];
+		foreach (var group in _activity.Where(item => item.Type == "payment").GroupBy(item => item.BankAccountId))
+		{
+			var unassigned = group.Where(item => item.ChargeTransactionId is null).Sum(item => item.AmountCents);
+			foreach (var charge in _activity.Where(item => item.Type == "charge" && item.BankAccountId == group.Key).OrderBy(item => item.TransactionDate).ThenBy(item => item.Id))
+			{
+				var remaining = Math.Max(0, charge.AmountCents - _activity.Where(item => item.Type == "payment" && item.ChargeTransactionId == charge.Id).Sum(item => item.AmountCents));
+				var applied = Math.Min(remaining, unassigned);
+				remaining -= applied;
+				unassigned -= applied;
+				if (remaining > 0) _pending.Add(new PendingCredit(charge, remaining));
+			}
+		}
+		foreach (var charge in _activity.Where(item => item.Type == "charge" && _activity.All(payment => payment.Type != "payment" || payment.BankAccountId != item.BankAccountId)).OrderBy(item => item.TransactionDate).ThenBy(item => item.Id))
+			_pending.Add(new PendingCredit(charge, charge.AmountCents));
+		_pending = _pending.OrderByDescending(item => item.Charge.TransactionDate).ThenByDescending(item => item.Charge.Id).ToList();
+	}
+
+	private IEnumerable<PendingCredit> PendingFor(int accountId) => _pending.Where(item => item.Charge.BankAccountId == accountId);
+	private void OpenCharge(Facility facility) { _selected = facility; _mode = "charge"; ResetForm(); }
+	private void OpenPayment(Facility facility) { _selected = facility; _mode = "payment"; _chargeId = null; _description = "Credit payment"; _amount = Math.Max(0, Math.Min(facility.Outstanding, facility.Account.BalanceCents)) / 100m; _error = null; }
+	private void OnChargeChanged()
+	{
+		if (_selected is null) return;
+		var remaining = _chargeId is int chargeId ? PendingFor(_selected.Account.Id).FirstOrDefault(item => item.Charge.Id == chargeId)?.Remaining ?? 0 : _selected.Outstanding;
+		_amount = Math.Max(0, Math.Min(remaining, _selected.Account.BalanceCents)) / 100m;
+	}
+	private void CloseForm() => _selected = null;
+	private void ResetForm() { _description = string.Empty; _amount = 0; _chargeId = null; _error = null; }
+
+	private async Task SaveCreditAsync()
+	{
+		_error = null;
+		if (_selected is null || _amount <= 0 || _amount > 999999999999.99m || _amount != decimal.Round(_amount, 2)) { _error = "Enter a valid amount with no more than two decimal places."; return; }
+		_busy = true;
+		try
+		{
+			await Api.PostAsync<IdResponse>("api/credit-transactions", new
+			{
+				bankAccountId = _selected.Account.Id,
+				type = _mode,
+				amountCents = decimal.ToInt64(_amount * 100m),
+				transactionDate = _date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+				description = _description.Trim(),
+				chargeTransactionId = _mode == "payment" ? _chargeId : null
+			});
+			_message = _mode == "charge" ? "Credit purchase recorded." : "Credit payment recorded.";
+			_selected = null;
+			await LoadAsync();
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		finally { _busy = false; }
+	}
+
+	private static string Currency(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
+	private static string FormatDate(string value) => DateOnly.TryParse(value, out var date) ? date.ToString("MMM d, yyyy", CultureInfo.GetCultureInfo("en-PH")) : value;
+	private sealed record Facility(AccountDto Account, long Limit, long Outstanding);
+	private sealed record PendingCredit(CreditTransactionDto Charge, long Remaining);
+	private sealed record IdResponse(long Id);
+}

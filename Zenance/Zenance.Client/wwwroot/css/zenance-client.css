@@ -247,6 +247,27 @@ body {
     white-space: nowrap;
 }
 
+.finance-card h3 a,
+.finance-card h3 a:visited {
+    color: inherit;
+    text-decoration: none;
+}
+
+.finance-card h3 a:hover {
+    color: #315d50;
+    text-decoration: underline;
+}
+
+.finance-list-row a,
+.finance-list-row a:visited {
+    color: #315d50;
+    text-decoration: none;
+}
+
+.finance-list-row a:hover {
+    text-decoration: underline;
+}
+
 .finance-value {
     margin: .75rem 0 .25rem;
     color: #203b2c;
@@ -398,5 +419,352 @@ body {
     *::after {
         scroll-behavior: auto !important;
         transition-duration: .01ms !important;
+    }
+}
+
+.page-title-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 1.75rem;
+}
+
+.page-title-row h1 {
+    margin: 0;
+    color: #202821;
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 750;
+    letter-spacing: -.055em;
+    line-height: 1.08;
+}
+
+.back-link {
+    margin: 0 0 1.25rem;
+}
+
+.back-link a,
+.panel-heading > a {
+    color: #315d50;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.back-link a:hover,
+.panel-heading > a:hover {
+    text-decoration: underline;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    align-items: end;
+    gap: 1rem;
+}
+
+.form-grid > label,
+.dialog-card label {
+    display: grid;
+    gap: .45rem;
+    color: #465349;
+    font-size: .87rem;
+    font-weight: 650;
+}
+
+.form-grid .check-field,
+.dialog-card .check-field {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-height: 2.75rem;
+}
+
+.check-field input {
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: #315d50;
+}
+
+.notice {
+    margin: 1rem 0;
+    padding: .85rem 1rem;
+    border: 1px solid #cfe0c8;
+    border-radius: .8rem;
+    background: #f0f7ec;
+    color: #315d35;
+    line-height: 1.5;
+}
+
+.notice-error {
+    border-color: #f2c9c4;
+    background: #fff3f1;
+    color: #9c3025;
+}
+
+.account-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: .25rem 1rem;
+}
+
+.account-grid .dashboard-panel {
+    margin-top: 0;
+}
+
+.account-card-heading,
+.inline-actions,
+.credit-metrics {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.inline-actions {
+    flex-wrap: wrap;
+    margin-top: 1rem;
+}
+
+.compact-actions {
+    margin: 0;
+}
+
+.account-card-icon {
+    color: #647b56;
+    font-size: 1.35rem;
+}
+
+.section-total {
+    color: #203b2c;
+    font-size: 1.1rem;
+    white-space: nowrap;
+}
+
+.account-manage-card .finance-value {
+    overflow-wrap: anywhere;
+}
+
+.btn.btn-outline-primary {
+    border-color: #b7c8b1;
+    color: #315d50;
+    font-weight: 650;
+}
+
+.btn.btn-outline-primary:hover {
+    border-color: #315d50;
+    background: #eef4ea;
+    color: #263a2a;
+}
+
+.btn.btn-outline-danger {
+    border-color: #e8c1bd;
+    color: #9c3025;
+}
+
+.btn.btn-outline-danger:hover {
+    background: #fff3f1;
+    color: #83271e;
+}
+
+.dialog-backdrop {
+    position: fixed;
+    z-index: 40;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(20 30 23 / 48%);
+}
+
+.dialog-card {
+    width: min(100%, 34rem);
+    max-height: min(90vh, 52rem);
+    overflow: auto;
+    padding: clamp(1.25rem, 4vw, 2rem);
+    border: 1px solid #e7ebe3;
+    border-radius: 1.25rem;
+    background: #fff;
+    box-shadow: 0 24px 70px rgb(20 30 23 / 24%);
+}
+
+.dialog-card h2 {
+    margin: 0 0 1.25rem;
+    color: #26342a;
+    font-size: 1.4rem;
+    letter-spacing: -.04em;
+}
+
+.dialog-card form {
+    display: grid;
+    gap: 1rem;
+}
+
+.credit-facility-card .panel-heading {
+    align-items: center;
+}
+
+.credit-metrics {
+    align-items: stretch;
+    margin: 1rem 0;
+}
+
+.credit-metrics > div {
+    display: grid;
+    gap: .3rem;
+}
+
+.credit-metrics span {
+    color: #768178;
+    font-size: .78rem;
+}
+
+.credit-metrics strong {
+    color: #263a2a;
+    font-size: .97rem;
+}
+
+.credit-metrics .credit-owing,
+.credit-owing {
+    color: #9b493a;
+}
+
+.form-help {
+    color: #68746a;
+    font-size: .88rem;
+    line-height: 1.5;
+}
+
+.periods-layout {
+    display: grid;
+    grid-template-columns: minmax(17rem, .75fr) minmax(0, 1.5fr);
+    align-items: start;
+    gap: 1rem;
+}
+
+.periods-layout .dashboard-panel {
+    margin-top: 0;
+}
+
+.period-summary-grid {
+    margin-bottom: 1rem;
+}
+
+.status-pill {
+    display: inline-flex;
+    padding: .3rem .6rem;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+.status-paid {
+    background: #e7f2e3;
+    color: #35623b;
+}
+
+.status-pending {
+    background: #fff2df;
+    color: #8a5a17;
+}
+
+.payment-account-select {
+    min-width: 12rem;
+}
+
+.delete-warning {
+    color: #8a5a17;
+    font-size: .78rem;
+    line-height: 1.4;
+}
+
+.settings-panel h2 {
+    margin: 0 0 .75rem;
+    color: #26342a;
+    font-size: 1.3rem;
+    letter-spacing: -.035em;
+}
+
+.settings-panel p:not(.eyebrow) {
+    max-width: 52rem;
+    margin: .5rem 0 0;
+    color: #68746a;
+    line-height: 1.65;
+}
+
+.bottom-nav {
+    position: fixed;
+    z-index: 30;
+    right: 50%;
+    bottom: max(.75rem, env(safe-area-inset-bottom));
+    display: flex;
+    width: min(calc(100% - 2rem), 760px);
+    transform: translateX(50%);
+    padding: .5rem;
+    border: 1px solid #e3e8df;
+    border-radius: 1.15rem;
+    background: rgb(255 255 255 / 95%);
+    box-shadow: 0 10px 36px rgb(32 40 33 / 14%);
+    backdrop-filter: blur(14px);
+}
+
+.bottom-nav-item,
+.bottom-nav-item:visited {
+    display: grid;
+    flex: 1;
+    justify-items: center;
+    gap: .12rem;
+    padding: .35rem .2rem;
+    border-radius: .75rem;
+    color: #68746a;
+    font-size: .72rem;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.bottom-nav-item.active {
+    background: #edf3e8;
+    color: #263a2a;
+}
+
+.bottom-nav-icon {
+    font-size: 1.2rem;
+    line-height: 1.2;
+}
+
+.web-content {
+    padding-bottom: 7rem;
+}
+
+@media (max-width: 760px) {
+    .periods-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .panel-heading {
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 520px) {
+    .bottom-nav {
+        width: calc(100% - 1rem);
+        bottom: max(.45rem, env(safe-area-inset-bottom));
+        padding: .35rem .2rem;
+    }
+
+    .bottom-nav-item {
+        font-size: .62rem;
+    }
+
+    .credit-metrics {
+        gap: .35rem;
+    }
+
+    .credit-metrics strong {
+        font-size: .83rem;
+    }
+
+    .page-title-row {
+        align-items: flex-start;
     }
 }

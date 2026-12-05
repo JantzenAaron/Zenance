@@ -1,0 +1,161 @@
+@page "/transactions"
+@using System.Globalization
+@inject FinanceApiClient Api
+
+<PageTitle>Transactions | Zenance</PageTitle>
+
+<div class="page-title-row"><div><p class="eyebrow">YOUR ACCOUNT ACTIVITY</p><h1>Transactions</h1><p class="page-intro">Record and review deposits, withdrawals, purchases, and transfers.</p></div></div>
+@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
+@if (_message is not null) { <div class="notice" role="status">@_message</div> }
+
+<section class="dashboard-panel">
+	<h2>Add a transaction</h2>
+	@if (_accounts.Count == 0 && _error is null)
+	{
+		<p class="empty-state-inline">Add a bank account before recording transactions.</p>
+		<a class="btn btn-primary" href="/accounts">Go to accounts</a>
+	}
+	else if (_accounts.Count > 0)
+	{
+		<form class="form-grid" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+			<label>Transaction type
+				<select class="form-select" @bind="_type">
+					<option value="purchase">Purchase / expense</option>
+					<option value="withdrawal">Withdrawal</option>
+					<option value="deposit">Deposit</option>
+					<option value="transfer">Transfer</option>
+				</select>
+			</label>
+			@if (_type == "deposit")
+			{
+				<label>Deposit to
+					<select class="form-select" @bind="_toAccountId"><option value="">Choose account</option>@foreach (var account in _accounts) { <option value="@account.Id">@account.Name · @Currency(account.BalanceCents)</option> }</select>
+				</label>
+			}
+			else
+			{
+				<label>From account
+					<select class="form-select" @bind="_fromAccountId"><option value="">Choose account</option>@foreach (var account in _accounts) { <option value="@account.Id">@account.Name · @Currency(account.BalanceCents)</option> }</select>
+				</label>
+			}
+			@if (_type == "transfer")
+			{
+				<label>Transfer to
+					<select class="form-select" @bind="_toAccountId"><option value="">Choose account</option>@foreach (var account in _accounts) { <option value="@account.Id">@account.Name</option> }</select>
+				</label>
+			}
+			<label>Amount (PHP)<input class="form-control" type="number" min="0.01" step="0.01" @bind="_amount" required /></label>
+			@if (_type == "purchase")
+			{
+				<label>Quantity<input class="form-control" type="number" min="1" max="100000" step="1" @bind="_quantity" required /></label>
+			}
+			<label>Date<input class="form-control" type="date" @bind="_date" required /></label>
+			<label>Description / note<input class="form-control" maxlength="200" @bind="_description" /></label>
+			<button class="btn btn-primary" type="submit" disabled="@_busy">Record @_type</button>
+		</form>
+	}
+</section>
+
+<section class="dashboard-panel">
+	<div class="panel-heading"><div><p class="eyebrow">LEDGER</p><h2>@(_accountId.HasValue ? "Account transactions" : "All transactions")</h2></div>@if (_accountId.HasValue) { <a href="/transactions">Clear account filter</a> }</div>
+	@if (_transactions.Count == 0 && _error is null)
+	{
+		<p class="empty-state-inline">No transactions recorded yet.</p>
+	}
+	else if (_transactions.Count > 0)
+	{
+		<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Account</th><th class="text-end">Amount</th><th></th></tr></thead><tbody>
+			@foreach (var transaction in _transactions)
+			{
+				<tr>
+					<td>@FormatDate(transaction.TransactionDate)</td>
+					<td>@(string.IsNullOrWhiteSpace(transaction.Description) ? TransactionName(transaction.Type) : transaction.Description)<small class="d-block text-secondary">@(transaction.Type == "purchase" ? $"Quantity: {transaction.Quantity}" : string.Empty)</small></td>
+					<td>@TransactionName(transaction.Type)</td>
+					<td>@AccountLabel(transaction)</td>
+					<td class="text-end @(transaction.Type == "deposit" ? "amount-positive" : "")">@(transaction.Type == "deposit" ? "+" : "−")@Currency(transaction.AmountCents)</td>
+					<td><a href="/accounts/@(transaction.FromAccountId ?? transaction.ToAccountId)">Account</a></td>
+				</tr>
+			}
+		</tbody></table></div>
+	}
+</section>
+
+@code {
+	[SupplyParameterFromQuery(Name = "accountId")] public int? AccountId { get; set; }
+	private int? _accountId;
+	private List<AccountDto> _accounts = [];
+	private List<TransactionDto> _transactions = [];
+	private string _type = "purchase";
+	private int? _fromAccountId;
+	private int? _toAccountId;
+	private decimal _amount;
+	private int _quantity = 1;
+	private DateOnly _date = DateOnly.FromDateTime(DateTime.Today);
+	private string _description = string.Empty;
+	private bool _busy;
+	private string? _error;
+	private string? _message;
+
+	protected override Task OnParametersSetAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_error = null;
+		_accounts = [];
+		_transactions = [];
+		try
+		{
+			_accountId = AccountId;
+			_accounts = await Api.GetAsync<List<AccountDto>>("api/accounts");
+			var all = await Api.GetAsync<List<TransactionDto>>("api/transactions");
+			_transactions = _accountId is int id ? all.Where(item => item.FromAccountId == id || item.ToAccountId == id).ToList() : all;
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+	}
+
+	private async Task SaveAsync()
+	{
+		_error = null;
+		if (_amount <= 0 || _amount > 999999999999.99m || _amount != decimal.Round(_amount, 2)) { _error = "Enter a valid amount with no more than two decimal places."; return; }
+		if (_type != "deposit" && _fromAccountId is null) { _error = "Choose the source account."; return; }
+		if ((_type == "deposit" || _type == "transfer") && _toAccountId is null) { _error = "Choose the destination account."; return; }
+		if (_type == "transfer" && _fromAccountId == _toAccountId) { _error = "Choose two different accounts for a transfer."; return; }
+		if (_type == "purchase" && _quantity is < 1 or > 100000) { _error = "Enter a quantity from 1 to 100,000."; return; }
+
+		_busy = true;
+		try
+		{
+			await Api.PostAsync<IdResponse>("api/transactions", new
+			{
+				type = _type,
+				fromAccountId = _fromAccountId,
+				toAccountId = _toAccountId,
+				amountCents = decimal.ToInt64(_amount * 100m),
+				quantity = _type == "purchase" ? _quantity : 1,
+				transactionDate = _date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+				description = _description.Trim()
+			});
+			_message = "Transaction recorded.";
+			_amount = 0;
+			_description = string.Empty;
+			await LoadAsync();
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		finally { _busy = false; }
+	}
+
+	private string AccountLabel(TransactionDto transaction) => transaction.Type switch
+	{
+		"deposit" => transaction.ToAccountName ?? "Account",
+		"transfer" => $"{transaction.FromAccountName} → {transaction.ToAccountName}",
+		_ => transaction.FromAccountName ?? "Account"
+	};
+	private static string TransactionName(string type) => type switch { "purchase" => "Purchase", "withdrawal" => "Withdrawal", "deposit" => "Deposit", "transfer" => "Transfer", _ => type };
+	private static string Currency(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
+	private static string FormatDate(string date) => DateOnly.TryParse(date, out var result) ? result.ToString("MMM d, yyyy", CultureInfo.GetCultureInfo("en-PH")) : date;
+	private sealed record IdResponse(long Id);
+}

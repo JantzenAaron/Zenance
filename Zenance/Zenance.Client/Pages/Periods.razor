@@ -1,0 +1,67 @@
+@page "/periods"
+@using System.Globalization
+@inject FinanceApiClient Api
+
+<PageTitle>Pay periods | Zenance</PageTitle>
+<div class="page-title-row"><div><p class="eyebrow">BUDGET PLANNING</p><h1>Pay periods</h1><p class="page-intro">Organize your budget into first-half and second-half pay periods.</p></div></div>
+@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
+@if (_message is not null) { <div class="notice" role="status">@_message</div> }
+<div class="periods-layout">
+	<section class="dashboard-panel"><h2>Create a pay period</h2>
+		<form class="form-grid" @onsubmit="CreateAsync" @onsubmit:preventDefault>
+			<label>Year<input class="form-control" type="number" min="2000" max="9999" @bind="_year" required /></label>
+			<label>Month<select class="form-select" @bind="_month">@for (var month = 1; month <= 12; month++) { <option value="@month">@CultureInfo.GetCultureInfo("en-PH").DateTimeFormat.GetMonthName(month)</option> }</select></label>
+			<label>Pay period<select class="form-select" @bind="_half"><option value="1">First half (1–15)</option><option value="2">Second half (16–end)</option></select></label>
+			<label>Earnings (PHP)<input class="form-control" type="number" min="0" step="0.01" @bind="_earnings" required /></label>
+			<button class="btn btn-primary" type="submit" disabled="@_busy">Create period</button>
+		</form>
+	</section>
+	<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">YOUR BUDGETS</p><h2>Pay period history</h2></div></div>
+		@if (_periods.Count == 0 && _error is null) { <p class="empty-state-inline">No pay periods yet. Create one to begin.</p> }
+		else if (_periods.Count > 0) { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Period</th><th>Date range</th><th class="text-end">Earnings</th><th class="text-end">Deductions</th><th class="text-end">Remaining</th><th></th></tr></thead><tbody>@foreach (var period in _periods) { <tr><td><a href="/periods/@period.Id">@PeriodName(period)</a></td><td>@DateRange(period)</td><td class="text-end">@Currency(period.EarningsCents)</td><td class="text-end">@Currency(period.DeductionsCents)</td><td class="text-end">@Currency(period.RemainingCents)</td><td><a class="btn btn-sm btn-outline-primary" href="/periods/@period.Id">Open</a></td></tr> }</tbody></table></div> }
+	</section>
+</div>
+
+@code {
+	private List<PayPeriodDto> _periods = [];
+	private int _year = DateTime.Today.Year;
+	private int _month = DateTime.Today.Month;
+	private int _half = DateTime.Today.Day <= 15 ? 1 : 2;
+	private decimal _earnings;
+	private bool _busy;
+	private string? _error;
+	private string? _message;
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+	private async Task LoadAsync()
+	{
+		_error = null;
+		_periods = [];
+		try { _periods = await Api.GetAsync<List<PayPeriodDto>>("api/pay-periods"); }
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+	}
+
+	private async Task CreateAsync()
+	{
+		_error = null;
+		if (_year is < 2000 or > 9999 || _month is < 1 or > 12 || _half is < 1 or > 2 || _earnings < 0 || _earnings > 999999999999.99m || _earnings != decimal.Round(_earnings, 2)) { _error = "Enter a valid period and earnings amount (up to two decimal places)."; return; }
+		_busy = true;
+		try
+		{
+			await Api.PostAsync<IdResponse>("api/pay-periods", new { year = _year, month = _month, half = _half, earningsCents = decimal.ToInt64(_earnings * 100m) });
+			_message = "Pay period created.";
+			_earnings = 0;
+			await LoadAsync();
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		finally { _busy = false; }
+	}
+
+	private static string PeriodName(PayPeriodDto period) => $"{CultureInfo.GetCultureInfo("en-PH").DateTimeFormat.GetMonthName(period.Month)} {period.Year} · {(period.Half == 1 ? "First" : "Second")} half";
+	private static string DateRange(PayPeriodDto period) { var start = period.Half == 1 ? 1 : 16; var end = period.Half == 1 ? 15 : DateTime.DaysInMonth(period.Year, period.Month); return $"{period.Month}/{start} – {period.Month}/{end}/{period.Year}"; }
+	private static string Currency(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
+	private sealed record IdResponse(long Id);
+}

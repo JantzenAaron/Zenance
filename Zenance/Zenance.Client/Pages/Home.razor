@@ -1,7 +1,7 @@
 ﻿@page "/"
 @using System.Globalization
 @using System.Text.Json
-@inject HttpClient Http
+@inject FinanceApiClient Api
 
 <PageTitle>Zenance dashboard</PageTitle>
 
@@ -38,14 +38,14 @@ else
 		<div class="balance-orb balance-orb-one"></div>
 		<div class="balance-orb balance-orb-two"></div>
 		<div class="balance-topline">
-			<span class="balance-label">Zenance · Cloud version</span>
-			<span class="currency-chip">CONNECTED · READ ONLY</span>
+			<span class="balance-label">Zenance · Cloud</span>
+			<span class="currency-chip">CONNECTED · SECURE</span>
 		</div>
 		<p class="balance-caption">Combined bank account balance</p>
 		<strong class="balance-amount">@FormatAmount(_accounts.Sum(account => account.BalanceCents))</strong>
 		<div class="balance-bottomline">
 			<span>@_accounts.Count account(s) · D1</span>
-			<span>Read-only preview</span>
+			<span>Cloud finance workspace</span>
 		</div>
 	</section>
 
@@ -66,7 +66,7 @@ else
 				@foreach (var account in _accounts)
 				{
 					<article class="finance-card">
-						<h3>@account.Name</h3>
+						<h3><a href="/accounts/@account.Id">@account.Name</a></h3>
 						<p class="finance-value">@FormatAmount(account.BalanceCents)</p>
 						@if (account.CreditLimitCents is not null)
 						{
@@ -133,7 +133,7 @@ else
 				{
 					<article class="finance-list-row">
 						<div>
-							<strong>@PeriodLabel(period)</strong>
+							<strong><a href="/periods/@period.Id">@PeriodLabel(period)</a></strong>
 							<p>@period.ExpenseCount expense(s)</p>
 						</div>
 						<div class="finance-row-value">
@@ -145,8 +145,6 @@ else
 			</div>
 		}
 	</section>
-
-	<p class="read-only-notice">This is a read-only connection test. It does not create, edit, or delete financial records. Your original SQLite database remains on your PC.</p>
 }
 
 @code {
@@ -165,24 +163,22 @@ else
 
 		try
 		{
-			var accountsTask = Http.GetFromJsonAsync<List<AccountDto>>("api/accounts");
-			var transactionsTask = Http.GetFromJsonAsync<List<TransactionDto>>("api/transactions");
-			var periodsTask = Http.GetFromJsonAsync<List<PayPeriodDto>>("api/pay-periods");
+			var accountsTask = Api.GetAsync<List<AccountDto>>("api/accounts");
+			var transactionsTask = Api.GetAsync<List<TransactionDto>>("api/transactions");
+			var periodsTask = Api.GetAsync<List<PayPeriodDto>>("api/pay-periods");
 			await Task.WhenAll(accountsTask, transactionsTask, periodsTask);
 
 			_accounts = accountsTask.Result ?? throw new JsonException("The accounts response was empty.");
 			_transactions = transactionsTask.Result ?? throw new JsonException("The transactions response was empty.");
 			_payPeriods = periodsTask.Result ?? throw new JsonException("The pay periods response was empty.");
 		}
-		catch (HttpRequestException exception)
+		catch (FinanceApiException exception)
 		{
-			_errorMessage = exception.StatusCode switch
-			{
-				System.Net.HttpStatusCode.Unauthorized => "Cloudflare Access could not verify your session. Refresh the page and sign in again.",
-				System.Net.HttpStatusCode.Forbidden => "This signed-in email is not allowed by the Zenance Access policy.",
-				System.Net.HttpStatusCode.ServiceUnavailable => "The API is not configured yet. Check the three Access variables in the Pages Production settings, then redeploy.",
-				_ => "The protected finance API could not be reached. Check your connection and try again."
-			};
+			_errorMessage = exception.Message;
+		}
+		catch (HttpRequestException)
+		{
+			_errorMessage = "The protected finance API could not be reached. Check your connection and try again.";
 		}
 		catch (JsonException)
 		{
@@ -194,7 +190,7 @@ else
 		}
 	}
 
-	private static string FormatAmount(long cents) => (cents / 100m).ToString("C", CultureInfo.CurrentCulture);
+	private static string FormatAmount(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
 
 	private static string TransactionLabel(string type) => type switch
 	{
@@ -214,11 +210,8 @@ else
 
 	private static string PeriodLabel(PayPeriodDto period)
 	{
-		var month = CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(period.Month);
+		var month = CultureInfo.GetCultureInfo("en-PH").DateTimeFormat.GetMonthName(period.Month);
 		return $"{month} {period.Year} · {(period.Half == 1 ? "first" : "second")} half";
 	}
 
-	private sealed record AccountDto(int Id, string Name, long OpeningBalanceCents, long? CreditLimitCents, long BalanceCents);
-	private sealed record TransactionDto(int Id, string Type, int? FromAccountId, string? FromAccountName, int? ToAccountId, string? ToAccountName, int? ExpenseId, long AmountCents, int Quantity, string TransactionDate, string Description);
-	private sealed record PayPeriodDto(int Id, int Year, int Month, int Half, long EarningsCents, long DeductionsCents, long RemainingCents, int ExpenseCount);
 }
