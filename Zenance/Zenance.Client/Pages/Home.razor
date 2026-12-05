@@ -1,34 +1,224 @@
 ﻿@page "/"
+@using System.Globalization
+@using System.Text.Json
+@inject HttpClient Http
 
-<PageTitle>Cloud preview | Zenance</PageTitle>
+<PageTitle>Zenance dashboard</PageTitle>
 
 <div class="dashboard-heading">
 	<div>
-		<p class="eyebrow">FRONTEND PREVIEW</p>
+		<p class="eyebrow">PERSONAL FINANCE</p>
 		<h1>Your money, in focus.</h1>
-		<p class="page-intro">The Cloudflare Pages client has been created.</p>
+		<p class="page-intro">Your Cloudflare finance data, loaded securely through the Zenance API.</p>
 	</div>
 </div>
 
-<section class="balance-hero" aria-label="Cloud app status">
-	<div class="balance-orb balance-orb-one"></div>
-	<div class="balance-orb balance-orb-two"></div>
-	<div class="balance-topline">
-		<span class="balance-label">Zenance · Cloud version</span>
-	</div>
-	<p class="balance-caption">Finance data connection</p>
-	<strong class="balance-amount">D1 · not connected</strong>
-	<div class="balance-bottomline">
-		<span class="currency-chip">NEXT: CONNECT CLIENT</span>
-	</div>
-</section>
-
-<section class="dashboard-panel">
-	<div class="panel-heading">
-		<div>
-			<p class="eyebrow">YOUR LOCAL APP IS UNCHANGED</p>
-			<h2>No financial data is loaded here</h2>
+@if (_isLoading)
+{
+	<section class="dashboard-panel" aria-live="polite">
+		<p class="empty-state-inline">Loading your finance data…</p>
+	</section>
+}
+else if (_errorMessage is not null)
+{
+	<section class="dashboard-panel connection-error" role="alert">
+		<div class="panel-heading">
+			<div>
+				<p class="eyebrow">FINANCE DATA UNAVAILABLE</p>
+				<h2>We couldn’t load your dashboard</h2>
+			</div>
 		</div>
-	</div>
-	<p class="empty-state-inline">Your finance records have been copied to the Cloudflare D1 database, and your original SQLite database remains on your PC. This preview is not connected to the finance API yet, so it does not display or change those records.</p>
-</section>
+		<p class="empty-state-inline">@_errorMessage</p>
+		<button class="btn btn-primary" @onclick="LoadAsync">Try again</button>
+	</section>
+}
+else
+{
+	<section class="balance-hero" aria-label="Finance account summary">
+		<div class="balance-orb balance-orb-one"></div>
+		<div class="balance-orb balance-orb-two"></div>
+		<div class="balance-topline">
+			<span class="balance-label">Zenance · Cloud version</span>
+			<span class="currency-chip">CONNECTED · READ ONLY</span>
+		</div>
+		<p class="balance-caption">Combined bank account balance</p>
+		<strong class="balance-amount">@FormatAmount(_accounts.Sum(account => account.BalanceCents))</strong>
+		<div class="balance-bottomline">
+			<span>@_accounts.Count account(s) · D1</span>
+			<span>Read-only preview</span>
+		</div>
+	</section>
+
+	<section class="dashboard-panel">
+		<div class="panel-heading">
+			<div>
+				<p class="eyebrow">YOUR ACCOUNTS</p>
+				<h2>Account overview</h2>
+			</div>
+		</div>
+		@if (_accounts.Count == 0)
+		{
+			<p class="empty-state-inline">No bank accounts were found.</p>
+		}
+		else
+		{
+			<div class="finance-grid">
+				@foreach (var account in _accounts)
+				{
+					<article class="finance-card">
+						<h3>@account.Name</h3>
+						<p class="finance-value">@FormatAmount(account.BalanceCents)</p>
+						@if (account.CreditLimitCents is not null)
+						{
+							<p class="finance-note">Credit limit: @FormatAmount(account.CreditLimitCents.Value)</p>
+						}
+					</article>
+				}
+			</div>
+		}
+	</section>
+
+	<section class="dashboard-panel">
+		<div class="panel-heading">
+			<div>
+				<p class="eyebrow">LATEST ACTIVITY</p>
+				<h2>Bank transactions</h2>
+			</div>
+		</div>
+		@if (_transactions.Count == 0)
+		{
+			<p class="empty-state-inline">No bank transactions were found.</p>
+		}
+		else
+		{
+			<div class="finance-list">
+				@foreach (var transaction in _transactions.OrderByDescending(item => item.TransactionDate).ThenByDescending(item => item.Id).Take(8))
+				{
+					<article class="finance-list-row">
+						<div>
+							<strong>@TransactionLabel(transaction.Type)</strong>
+							<p>
+								@TransactionAccounts(transaction)
+								@if (!string.IsNullOrWhiteSpace(transaction.Description))
+								{
+									<span> · @transaction.Description</span>
+								}
+							</p>
+						</div>
+						<div class="finance-row-value">
+							<strong>@FormatAmount(transaction.AmountCents)</strong>
+							<time datetime="@transaction.TransactionDate">@transaction.TransactionDate</time>
+						</div>
+					</article>
+				}
+			</div>
+		}
+	</section>
+
+	<section class="dashboard-panel">
+		<div class="panel-heading">
+			<div>
+				<p class="eyebrow">PAY PERIODS</p>
+				<h2>Income and expenses</h2>
+			</div>
+		</div>
+		@if (_payPeriods.Count == 0)
+		{
+			<p class="empty-state-inline">No pay periods have been added yet.</p>
+		}
+		else
+		{
+			<div class="finance-list">
+				@foreach (var period in _payPeriods.Take(6))
+				{
+					<article class="finance-list-row">
+						<div>
+							<strong>@PeriodLabel(period)</strong>
+							<p>@period.ExpenseCount expense(s)</p>
+						</div>
+						<div class="finance-row-value">
+							<strong>@FormatAmount(period.RemainingCents)</strong>
+							<small>remaining · @FormatAmount(period.EarningsCents) income</small>
+						</div>
+					</article>
+				}
+			</div>
+		}
+	</section>
+
+	<p class="read-only-notice">This is a read-only connection test. It does not create, edit, or delete financial records. Your original SQLite database remains on your PC.</p>
+}
+
+@code {
+	private bool _isLoading = true;
+	private string? _errorMessage;
+	private List<AccountDto> _accounts = [];
+	private List<TransactionDto> _transactions = [];
+	private List<PayPeriodDto> _payPeriods = [];
+
+	protected override Task OnInitializedAsync() => LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		_isLoading = true;
+		_errorMessage = null;
+
+		try
+		{
+			var accountsTask = Http.GetFromJsonAsync<List<AccountDto>>("api/accounts");
+			var transactionsTask = Http.GetFromJsonAsync<List<TransactionDto>>("api/transactions");
+			var periodsTask = Http.GetFromJsonAsync<List<PayPeriodDto>>("api/pay-periods");
+			await Task.WhenAll(accountsTask, transactionsTask, periodsTask);
+
+			_accounts = accountsTask.Result ?? throw new JsonException("The accounts response was empty.");
+			_transactions = transactionsTask.Result ?? throw new JsonException("The transactions response was empty.");
+			_payPeriods = periodsTask.Result ?? throw new JsonException("The pay periods response was empty.");
+		}
+		catch (HttpRequestException exception)
+		{
+			_errorMessage = exception.StatusCode switch
+			{
+				System.Net.HttpStatusCode.Unauthorized => "Cloudflare Access could not verify your session. Refresh the page and sign in again.",
+				System.Net.HttpStatusCode.Forbidden => "This signed-in email is not allowed by the Zenance Access policy.",
+				System.Net.HttpStatusCode.ServiceUnavailable => "The API is not configured yet. Check the three Access variables in the Pages Production settings, then redeploy.",
+				_ => "The protected finance API could not be reached. Check your connection and try again."
+			};
+		}
+		catch (JsonException)
+		{
+			_errorMessage = "The API returned an unexpected response. Check that the latest Pages deployment completed successfully.";
+		}
+		finally
+		{
+			_isLoading = false;
+		}
+	}
+
+	private static string FormatAmount(long cents) => (cents / 100m).ToString("C", CultureInfo.CurrentCulture);
+
+	private static string TransactionLabel(string type) => type switch
+	{
+		"deposit" => "Deposit",
+		"withdrawal" => "Withdrawal",
+		"transfer" => "Transfer",
+		"purchase" => "Purchase",
+		_ => "Transaction"
+	};
+
+	private static string TransactionAccounts(TransactionDto transaction) => transaction.Type switch
+	{
+		"deposit" => transaction.ToAccountName ?? "Account",
+		"transfer" => $"{transaction.FromAccountName ?? "Account"} → {transaction.ToAccountName ?? "Account"}",
+		_ => transaction.FromAccountName ?? "Account"
+	};
+
+	private static string PeriodLabel(PayPeriodDto period)
+	{
+		var month = CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(period.Month);
+		return $"{month} {period.Year} · {(period.Half == 1 ? "first" : "second")} half";
+	}
+
+	private sealed record AccountDto(int Id, string Name, long OpeningBalanceCents, long? CreditLimitCents, long BalanceCents);
+	private sealed record TransactionDto(int Id, string Type, int? FromAccountId, string? FromAccountName, int? ToAccountId, string? ToAccountName, int? ExpenseId, long AmountCents, int Quantity, string TransactionDate, string Description);
+	private sealed record PayPeriodDto(int Id, int Year, int Month, int Half, long EarningsCents, long DeductionsCents, long RemainingCents, int ExpenseCount);
+}

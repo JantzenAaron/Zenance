@@ -5,6 +5,77 @@
     border-radius: .75rem;
 }
 
+.finance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1rem;
+}
+
+.finance-card {
+    padding: 1.25rem;
+    border: 1px solid rgba(31, 49, 73, .12);
+    border-radius: 1rem;
+    background: #fff;
+}
+
+.finance-card h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.finance-value {
+    margin: .75rem 0 .25rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.finance-note,
+.finance-list-row p,
+.finance-row-value small {
+    margin: .25rem 0 0;
+    color: #64748b;
+    font-size: .875rem;
+}
+
+.finance-list {
+    display: grid;
+}
+
+.finance-list-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid rgba(31, 49, 73, .1);
+}
+
+.finance-list-row:last-child {
+    border-bottom: 0;
+}
+
+.finance-row-value {
+    display: grid;
+    justify-items: end;
+    gap: .2rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.finance-row-value time {
+    color: #64748b;
+    font-size: .8rem;
+}
+
+.connection-error {
+    border-left: .3rem solid #b45309;
+}
+
+.read-only-notice {
+    margin: 1rem 0 2rem;
+    color: #64748b;
+    font-size: .875rem;
+}
+
 @media (max-width: 640px) {
     .web-page {
         padding: 0 .75rem;
@@ -20,5 +91,9 @@
 
     .balance-amount {
         font-size: clamp(1.7rem, 9vw, 2.5rem);
+    }
+
+    .finance-list-row {
+        align-items: flex-start;
     }
 }
