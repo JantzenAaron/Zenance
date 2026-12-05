@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Zenance/Zenance.Shared/Zenance.Shared.csproj" />
+  <Project Path="Zenance/Zenance.Web/Zenance.Web.csproj" />
+  <Project Path="Zenance/Zenance/Zenance.csproj" />
+</Solution>

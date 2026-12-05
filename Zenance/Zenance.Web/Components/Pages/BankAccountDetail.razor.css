@@ -1,0 +1,423 @@
+.back-link,
+.page-intro {
+    color: #64748b;
+}
+
+.back-link {
+    margin-bottom: .5rem;
+}
+
+.back-link a {
+    text-decoration: none;
+}
+
+.page-intro {
+    margin-bottom: 1.25rem;
+}
+
+.finance-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: .8rem;
+    box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+    padding: 1.25rem;
+}
+
+.account-detail-title {
+    margin-bottom: 1rem;
+}
+
+.detail-bank-card {
+    width: min(100%, 440px);
+    min-height: 225px;
+    margin-bottom: 1.35rem;
+    padding: 1.35rem 1.5rem 1.1rem;
+}
+
+.transaction-date {
+    color: #64748b;
+}
+
+.transaction-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: .85rem;
+    margin-bottom: 1.25rem;
+}
+
+.transaction-action {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: .85rem;
+    padding: 1rem;
+    border: 1px solid #eeefe9;
+    border-radius: 1rem;
+    background: #fff;
+    color: #303a31;
+    text-align: left;
+    transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+
+.transaction-action:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: #dce5ca;
+    box-shadow: 0 8px 20px rgb(47 59 42 / 8%);
+}
+
+.transaction-action:disabled {
+    cursor: not-allowed;
+    opacity: .58;
+}
+
+.transaction-action > span:last-child {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: .2rem;
+}
+
+.transaction-action strong {
+    font-size: .9rem;
+    font-weight: 650;
+}
+
+.transaction-action small {
+    color: #879087;
+    font-size: .73rem;
+}
+
+.action-icon {
+    display: grid;
+    width: 2.6rem;
+    height: 2.6rem;
+    flex: 0 0 2.6rem;
+    place-items: center;
+    border-radius: .85rem;
+    background: #e8f4cd;
+    color: #526b35;
+    font-size: 1.35rem;
+}
+
+.withdrawal-action .action-icon {
+    background: #f7e9dc;
+    color: #a56646;
+}
+
+.transfer-action .action-icon {
+    background: #eee8ff;
+    color: #7466ad;
+}
+
+.credit-use-action .action-icon {
+    background: #eef4d8;
+    color: #647a32;
+}
+
+.transaction-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    overflow-y: auto;
+    padding: 1rem;
+    background: rgb(25 33 27 / 42%);
+    backdrop-filter: blur(4px);
+}
+
+.transaction-dialog {
+    width: min(100%, 430px);
+    max-height: min(90vh, 700px);
+    overflow-y: auto;
+    padding: 1.5rem;
+    border: 1px solid #eeefe9;
+    border-radius: 1.3rem;
+    background: #fff;
+    box-shadow: 0 24px 70px rgb(14 22 15 / 22%);
+    animation: dialog-enter .18s ease-out;
+}
+
+.dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.dialog-eyebrow {
+    margin: 0 0 .25rem;
+    color: #879087;
+    font-size: .75rem;
+}
+
+.dialog-header h2,
+.history-card h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.dialog-close {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 2rem;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: #f2f4ef;
+    color: #59645a;
+    font-size: 1.45rem;
+    line-height: 1;
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .65rem;
+    margin-top: 1.25rem;
+}
+
+@keyframes dialog-enter {
+    from { opacity: 0; transform: translateY(8px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.history-card h2,
+.account-activity-title {
+    margin: 0 0 .85rem;
+    font-size: 1.15rem;
+}
+
+.activity-type {
+    display: inline-flex;
+    padding: .25rem .55rem;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.activity-debit {
+    background: #e8f1e8;
+    color: #42684a;
+}
+
+.activity-credit {
+    background: #f3eafd;
+    color: #76539a;
+}
+
+.account-activity-title {
+    margin-top: 1.25rem;
+}
+
+.account-activity-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+    margin: 0 0 .85rem;
+}
+
+.account-activity-filters button {
+    padding: .5rem .85rem;
+    border: 1px solid #e4e9df;
+    border-radius: 999px;
+    background: #fff;
+    color: #647064;
+    font-size: .8rem;
+    font-weight: 650;
+}
+
+.account-activity-filters button.selected {
+    border-color: #3e5946;
+    background: #3e5946;
+    color: #fff;
+}
+
+.account-activity-filters button:focus-visible {
+    outline: 2px solid #536f60;
+    outline-offset: 2px;
+}
+
+.account-activity-heading {
+    margin-bottom: .85rem;
+}
+
+.account-expenses-card {
+    margin-top: 1rem;
+}
+
+.history-card {
+    min-width: 0;
+}
+
+.activity-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .75rem;
+    margin-top: 1rem;
+    color: #647064;
+    font-size: .85rem;
+}
+
+.activity-pagination button {
+    padding: .4rem .7rem;
+    border: 1px solid #e4e9df;
+    border-radius: .55rem;
+    background: #fff;
+    color: #3e5946;
+    font: inherit;
+}
+
+.activity-pagination button:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.activity-pagination button:focus-visible {
+    outline: 2px solid #536f60;
+    outline-offset: 2px;
+}
+
+.amount-positive {
+    color: #047857;
+}
+
+.amount-negative {
+    color: #b91c1c;
+}
+
+.transaction-date {
+    display: block;
+    font-size: .85rem;
+}
+
+.empty-list {
+    color: #64748b;
+}
+
+.account-payment-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    overflow-y: auto;
+    padding: 1rem;
+    background: rgb(25 33 27 / 42%);
+    backdrop-filter: blur(4px);
+}
+
+.account-payment-dialog {
+    width: min(100%, 430px);
+    padding: 1.4rem;
+    border: 1px solid #eeefe9;
+    border-radius: 1.2rem;
+    background: #fff;
+    box-shadow: 0 24px 70px rgb(14 22 15 / 22%);
+}
+
+.credit-payment-help {
+    color: #748075;
+}
+
+@media (max-width: 700px) {
+    .transaction-actions {
+        grid-template-columns: 1fr;
+        gap: .6rem;
+    }
+
+    .transaction-action {
+        padding: .8rem;
+    }
+
+    .account-activity-filters button {
+        flex: 1;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .detail-bank-card {
+        min-height: 205px;
+        padding: 1.15rem;
+    }
+
+    .transaction-dialog-backdrop {
+        align-items: end;
+        padding: .65rem;
+    }
+
+    .transaction-dialog,
+    .account-payment-dialog {
+        width: 100%;
+        max-height: 88vh;
+        padding: 1.25rem;
+        border-radius: 1.25rem 1.25rem .9rem .9rem;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .transaction-action {
+        border-color: #303b33;
+        background: #1a221d;
+        color: #e7eee3;
+    }
+
+    .transaction-action small,
+    .dialog-eyebrow {
+        color: #aab6a9;
+    }
+
+    .transaction-dialog {
+        border-color: #303b33;
+        background: #1a221d;
+        color: #e7eee3;
+    }
+
+    .dialog-close {
+        background: #2a362d;
+        color: #e4ecdf;
+    }
+
+    .credit-use-action .action-icon {
+        background: #34402a;
+        color: #d9e99a;
+    }
+
+    .account-activity-filters button {
+        border-color: #303b33;
+        background: #1a221d;
+        color: #aab6a9;
+    }
+
+    .account-activity-filters button.selected {
+        border-color: #c5dc8c;
+        background: #c5dc8c;
+        color: #25311f;
+    }
+
+    .activity-debit {
+        background: #263d2d;
+        color: #b7deb9;
+    }
+
+    .activity-credit {
+        background: #3c2c4a;
+        color: #d7b8f4;
+    }
+
+    .account-payment-dialog {
+        border-color: #303b33;
+        background: #1a221d;
+        color: #e7eee3;
+    }
+
+    .credit-payment-help {
+        color: #aab6a9;
+    }
+}

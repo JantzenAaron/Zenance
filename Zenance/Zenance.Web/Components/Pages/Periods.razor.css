@@ -1,0 +1,36 @@
+.page-intro {
+    color: #64748b;
+    margin-bottom: 1.5rem;
+}
+
+.periods-layout {
+    display: grid;
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.finance-card {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: .8rem;
+    box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+    padding: 1.25rem;
+}
+
+.finance-card h2 {
+    font-size: 1.15rem;
+    margin-bottom: 1rem;
+}
+
+.empty-list {
+    color: #64748b;
+    margin: 0;
+}
+
+@media (max-width: 900px) {
+    .periods-layout {
+        grid-template-columns: 1fr;
+    }
+}

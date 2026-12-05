@@ -1,0 +1,27 @@
+.toast-notification {
+    position: fixed;
+    z-index: 1200;
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    left: 1.25rem;
+    max-width: min(24rem, calc(100vw - 2.5rem));
+    padding: .8rem 1.1rem;
+    border: 1px solid #dfe9d2;
+    border-radius: .85rem;
+    background: #26372b;
+    color: #fff;
+    box-shadow: 0 12px 32px rgb(22 33 24 / 22%);
+    font-size: .88rem;
+    font-weight: 600;
+    animation: toast-enter .18s ease-out;
+}
+
+@media (max-width: 600px) {
+    .toast-notification {
+        bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+}
+
+@keyframes toast-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}

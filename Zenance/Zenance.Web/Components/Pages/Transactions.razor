@@ -1,0 +1,118 @@
+@page "/transactions"
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Zenance.Web.Data
+@inject IDbContextFactory<ZenanceIdentityDbContext> DbContextFactory
+
+<PageTitle>Transactions | Zenance</PageTitle>
+
+<div class="transactions-page-heading">
+	<div>
+		<p class="eyebrow">YOUR ACCOUNT ACTIVITY</p>
+		<h1>Transactions</h1>
+		<p class="page-intro">Purchases, deposits, withdrawals, and transfers across your accounts.</p>
+	</div>
+	<button type="button" class="transaction-create-button" @onclick="OpenTransactionForm">+ Add transaction</button>
+</div>
+
+<section class="finance-card transactions-page-panel">
+	@if (_transactions.Count == 0)
+	{
+		<div class="empty-transactions">
+			<p>No transactions yet. Record your first purchase to get started.</p>
+			<button type="button" class="btn btn-primary" @onclick="OpenTransactionForm">Add your first expense</button>
+		</div>
+	}
+	else
+	{
+		<div class="table-responsive">
+			<table class="table align-middle">
+				<thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Type</th><th class="text-end">Amount</th></tr></thead>
+				<tbody>
+					@foreach (var transaction in _transactions)
+					{
+						<tr>
+							<td>@transaction.TransactionDate.ToString("MMM d, yyyy", PhilippineCulture)</td>
+							<td>
+								<strong>@Description(transaction)</strong>
+								@if (transaction.Type == BankTransactionType.Purchase)
+								{
+									<small class="d-block text-secondary">Quantity: @transaction.Quantity</small>
+								}
+							</td>
+							<td><a href="/accounts/@(transaction.FromAccountId ?? transaction.ToAccountId)">@AccountName(transaction)</a></td>
+							<td>@TypeName(transaction)</td>
+							<td class="text-end @(IsIncoming(transaction) ? "amount-positive" : "amount-negative")">@(IsIncoming(transaction) ? "+" : "−")@Currency(transaction.Amount)</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+</section>
+
+@if (_showTransactionForm)
+{
+	<TransactionEntryDialog OnSaved="OnTransactionSavedAsync" OnClose="CloseTransactionForm" />
+}
+
+<ToastNotification Message="@_notification" Version="_notificationVersion" />
+
+@code {
+	private static readonly CultureInfo PhilippineCulture = CultureInfo.GetCultureInfo("en-PH");
+	private List<BankTransaction> _transactions = [];
+	private bool _showTransactionForm;
+	private int _notificationVersion;
+	private string? _notification;
+
+	protected override async Task OnInitializedAsync() => await LoadTransactionsAsync();
+
+	private async Task LoadTransactionsAsync()
+	{
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		_transactions = await db.BankTransactions
+			.Include(transaction => transaction.FromAccount)
+			.Include(transaction => transaction.ToAccount)
+			.Include(transaction => transaction.Expense)
+			.AsNoTracking()
+			.OrderByDescending(transaction => transaction.TransactionDate)
+			.ThenByDescending(transaction => transaction.Id)
+			.ToListAsync();
+	}
+
+	private static string Description(BankTransaction transaction) => transaction.Type switch
+	{
+		BankTransactionType.Purchase => transaction.Description,
+		BankTransactionType.Withdrawal => transaction.Expense is null ? transaction.Description : transaction.Expense.Name,
+		BankTransactionType.Deposit => string.IsNullOrWhiteSpace(transaction.Description) ? "Money added" : transaction.Description,
+		BankTransactionType.Transfer => transaction.Description.Length == 0 ? "Account transfer" : transaction.Description,
+		_ => transaction.Description
+	};
+
+	private static string AccountName(BankTransaction transaction) => transaction.Type == BankTransactionType.Deposit
+		? transaction.ToAccount?.Name ?? "Account"
+		: transaction.FromAccount?.Name ?? "Account";
+
+	private static string TypeName(BankTransaction transaction) => transaction.Type switch
+	{
+		BankTransactionType.Purchase => "Expense",
+		BankTransactionType.Withdrawal when transaction.Expense is not null => "Pay-period expense",
+		_ => transaction.Type.ToString()
+	};
+
+	private static bool IsIncoming(BankTransaction transaction) => transaction.Type == BankTransactionType.Deposit;
+
+	private static string Currency(decimal amount) => amount.ToString("C2", PhilippineCulture);
+
+	private void OpenTransactionForm() => _showTransactionForm = true;
+
+	private void CloseTransactionForm() => _showTransactionForm = false;
+
+	private async Task OnTransactionSavedAsync()
+	{
+		_showTransactionForm = false;
+		_notification = "Expense recorded.";
+		_notificationVersion++;
+		await LoadTransactionsAsync();
+	}
+}

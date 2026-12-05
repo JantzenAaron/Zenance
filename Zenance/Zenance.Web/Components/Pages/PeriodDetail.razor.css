@@ -1,0 +1,166 @@
+.back-link,
+.page-intro {
+    color: #64748b;
+}
+
+.back-link {
+    margin-bottom: .5rem;
+}
+
+.back-link a {
+    text-decoration: none;
+}
+
+.page-intro {
+    margin-bottom: 1.25rem;
+}
+
+.finance-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: .8rem;
+    box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+    padding: 1.25rem;
+}
+
+.earnings-card,
+.section-heading,
+.earnings-form {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.earnings-card {
+    margin-bottom: 1.25rem;
+}
+
+.earnings-card h2,
+.expenses-card h2,
+.expense-form-card h2 {
+    font-size: 1.15rem;
+    margin: 0 0 .4rem;
+}
+
+.earnings-card p,
+.section-heading p {
+    color: #64748b;
+    margin: 0;
+}
+
+.earnings-input {
+    width: 180px;
+}
+
+.totals-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.total-card {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+}
+
+.total-card span {
+    color: #64748b;
+}
+
+.total-card strong {
+    font-size: 1.3rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.positive {
+    color: #047857;
+}
+
+.negative {
+    color: #b91c1c;
+}
+
+.expenses-card {
+    margin-bottom: 1.25rem;
+}
+
+.section-heading {
+    margin-bottom: .75rem;
+}
+
+.status-select {
+    min-width: 115px;
+}
+
+.action-cell {
+    min-width: 190px;
+    white-space: nowrap;
+}
+
+.action-cell .btn + .btn {
+    margin-left: .25rem;
+}
+
+tfoot {
+    border-top: 2px solid #cbd5e1;
+}
+
+.empty-list {
+    color: #64748b;
+}
+
+.expense-form-card h2 {
+    margin-bottom: 1rem;
+}
+
+.expense-form-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 1rem;
+}
+
+.form-actions {
+    display: flex;
+    gap: .5rem;
+    margin-top: 1rem;
+}
+
+.payment-card {
+    margin-bottom: 1.25rem;
+}
+
+.payment-card h2 {
+    font-size: 1.1rem;
+}
+
+.payment-card p {
+    color: #64748b;
+}
+
+.payment-actions {
+    display: grid;
+    grid-template-columns: minmax(220px, 360px) auto auto;
+    align-items: center;
+    gap: .75rem;
+}
+
+@media (max-width: 800px) {
+    .earnings-card,
+    .earnings-form,
+    .section-heading {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .totals-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .expense-form-grid,
+    .payment-actions {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,501 @@
+@page "/periods/{PeriodId:int}"
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Zenance.Web.Data
+@inject IDbContextFactory<ZenanceIdentityDbContext> DbContextFactory
+
+<PageTitle>@(_period?.Name ?? "Pay period") | Zenance</PageTitle>
+
+@if (_period is null)
+{
+	<h1>Pay period not found</h1>
+	<p><a href="/periods">Return to pay periods</a></p>
+}
+else
+{
+	<p class="back-link"><a href="/periods">← Pay periods</a></p>
+	<h1>@_period.Name</h1>
+	<p class="page-intro">@_period.StartDate.ToString("MMM d") – @_period.EndDate.ToString("MMM d, yyyy")</p>
+
+	<section class="finance-card earnings-card">
+		<div>
+			<h2>Period earnings</h2>
+			<p>Update the amount you expect to receive in this pay period.</p>
+		</div>
+		<EditForm Model="_earningsInput" OnValidSubmit="SaveEarningsAsync" class="earnings-form">
+			<DataAnnotationsValidator />
+			<div class="earnings-input">
+				<label class="visually-hidden" for="period-earnings">Earnings</label>
+				<InputNumber id="period-earnings" class="form-control" @bind-Value="_earningsInput.Earnings" step="0.01" />
+				<ValidationMessage For="@(() => _earningsInput.Earnings)" />
+			</div>
+			<button type="submit" class="btn btn-outline-primary">Save earnings</button>
+		</EditForm>
+	</section>
+
+	@if (!string.IsNullOrWhiteSpace(_message))
+	{
+		<div class="alert alert-info mt-3" role="status">@_message</div>
+	}
+
+	<div class="totals-grid">
+		<div class="finance-card total-card"><span>Earnings</span><strong>@Currency(_period.Earnings)</strong></div>
+		<div class="finance-card total-card"><span>Deductions</span><strong>@Currency(_period.Deductions)</strong></div>
+		<div class="finance-card total-card"><span>Remaining</span><strong class="@(_period.Remaining < 0 ? "negative" : "positive")">@Currency(_period.Remaining)</strong></div>
+	</div>
+
+	<section class="finance-card expenses-card">
+		<div class="section-heading">
+			<div>
+				<h2>Expenses</h2>
+				<p>@_period.Expenses.Count expense(s)</p>
+			</div>
+			<button class="btn btn-outline-secondary" type="button" @onclick="CopyPreviousPeriodAsync" disabled="@(_period.Expenses.Count > 0)">
+				Copy expenses from previous period
+			</button>
+		</div>
+
+		@if (_period.Expenses.Count == 0)
+		{
+			<p class="empty-list">No expenses yet. Add one below or copy from the preceding pay period.</p>
+		}
+		<div class="table-responsive">
+			<table class="table align-middle">
+				<thead>
+					<tr><th>Expense</th><th>Due date</th><th>Status</th><th class="text-end">Amount</th><th>Actions</th></tr>
+				</thead>
+				<tbody>
+					@foreach (var expense in _period.Expenses.OrderBy(item => item.DueDate))
+					{
+						<tr>
+							<td>@expense.Name</td>
+							<td>@expense.DueDate.ToString("MMM d, yyyy", PhilippineCulture)</td>
+							<td>
+								<select class="form-select status-select" aria-label="Status for @expense.Name" value="@expense.Status.ToString().ToLowerInvariant()" @onchange="args => ChangeStatusAsync(expense.Id, args)">
+									<option value="unpaid">Unpaid</option>
+									<option value="paid">Paid</option>
+									@if (expense.Status == ExpenseStatus.Overdue)
+									{
+										<option value="overdue">Overdue</option>
+									}
+								</select>
+							</td>
+							<td class="text-end">@Currency(expense.Amount)</td>
+							<td class="action-cell">
+								<button class="btn btn-sm btn-outline-primary" type="button" @onclick="() => BeginEdit(expense)">Edit</button>
+								@if (_pendingDeleteId == expense.Id)
+								{
+									<button class="btn btn-sm btn-danger" type="button" @onclick="() => DeleteExpenseAsync(expense.Id)">Confirm</button>
+									<button class="btn btn-sm btn-outline-secondary" type="button" @onclick="CancelDelete">Cancel</button>
+								}
+								else
+								{
+									<button class="btn btn-sm btn-outline-danger" type="button" @onclick="() => RequestDelete(expense.Id)">Delete</button>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+				<tfoot>
+					<tr><th colspan="3">Total deductions</th><th class="text-end">@Currency(_period.Deductions)</th><th></th></tr>
+					<tr><th colspan="3">Remaining</th><th class="text-end">@Currency(_period.Remaining)</th><th></th></tr>
+				</tfoot>
+			</table>
+		</div>
+	</section>
+
+	@if (_paymentExpenseId.HasValue)
+	{
+		var paymentExpense = _period.Expenses.Single(expense => expense.Id == _paymentExpenseId.Value);
+		<section class="finance-card payment-card">
+			<h2>Mark “@paymentExpense.Name” paid</h2>
+			<p>Optionally deduct @Currency(paymentExpense.Amount) from one of your bank accounts.</p>
+			<div class="payment-actions">
+				<select class="form-select" aria-label="Account for expense payment" @bind="_paymentAccountId">
+					<option value="">Do not deduct from an account</option>
+					@foreach (var account in _accounts)
+					{
+						<option value="@account.Id">@account.Name</option>
+					}
+				</select>
+				@if (_accounts.Count == 0)
+				{
+					<p class="empty-list">No account has available funds to deduct from.</p>
+				}
+				<button type="button" class="btn btn-primary" @onclick="ConfirmPaidAsync">Confirm paid</button>
+				<button type="button" class="btn btn-outline-secondary" @onclick="CancelPaid">Cancel</button>
+			</div>
+		</section>
+	}
+
+	<section class="finance-card expense-form-card">
+		<h2>@(_editingExpenseId.HasValue ? "Edit expense" : "Add an expense")</h2>
+		<EditForm Model="_expenseInput" OnValidSubmit="SaveExpenseAsync">
+			<DataAnnotationsValidator />
+			<div class="expense-form-grid">
+				<div>
+					<label class="form-label" for="expense-name">Name</label>
+					<InputText id="expense-name" class="form-control" @bind-Value="_expenseInput.Name" maxlength="100" />
+					<ValidationMessage For="@(() => _expenseInput.Name)" />
+				</div>
+				<div>
+					<label class="form-label" for="expense-amount">Amount</label>
+					<InputNumber id="expense-amount" class="form-control" @bind-Value="_expenseInput.Amount" step="0.01" />
+					<ValidationMessage For="@(() => _expenseInput.Amount)" />
+				</div>
+				<div>
+					<label class="form-label" for="expense-due-date">Due date</label>
+					<InputDate id="expense-due-date" class="form-control" @bind-Value="_expenseInput.DueDate" />
+					<ValidationMessage For="@(() => _expenseInput.DueDate)" />
+				</div>
+			</div>
+			@if (!string.IsNullOrWhiteSpace(_expenseError))
+			{
+				<p class="text-danger mt-2" role="alert">@_expenseError</p>
+			}
+			<div class="form-actions">
+				<button type="submit" class="btn btn-primary">@(_editingExpenseId.HasValue ? "Save changes" : "Add expense")</button>
+				@if (_editingExpenseId.HasValue)
+				{
+					<button type="button" class="btn btn-outline-secondary" @onclick="CancelEdit">Cancel</button>
+				}
+			</div>
+		</EditForm>
+	</section>
+}
+
+@code {
+	private static readonly CultureInfo PhilippineCulture = CultureInfo.GetCultureInfo("en-PH");
+	private PayPeriod? _period;
+	private EarningsInput _earningsInput = new();
+	private ExpenseInput _expenseInput = new();
+	private int? _editingExpenseId;
+	private int? _pendingDeleteId;
+	private string? _message;
+	private string? _expenseError;
+	private int? _paymentExpenseId;
+	private int? _paymentAccountId;
+	private List<BankAccount> _accounts = [];
+
+	[Parameter]
+	public int PeriodId { get; set; }
+
+	protected override async Task OnParametersSetAsync()
+	{
+		_editingExpenseId = null;
+		_pendingDeleteId = null;
+		_message = null;
+		_expenseError = null;
+		_paymentExpenseId = null;
+		_paymentAccountId = null;
+		await LoadPeriodAsync();
+	}
+
+	private async Task LoadPeriodAsync()
+	{
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var allAccounts = await db.BankAccounts.AsNoTracking().OrderBy(account => account.Name).ToListAsync();
+		var allTransactions = await db.BankTransactions.AsNoTracking().ToListAsync();
+		_accounts = allAccounts
+			.Where(account => BankLedger.Balance(account, allTransactions) > 0)
+			.ToList();
+		_period = await db.PayPeriods
+			.Include(period => period.Expenses)
+			.AsNoTracking()
+			.SingleOrDefaultAsync(period => period.Id == PeriodId);
+		if (_period is not null)
+		{
+			_earningsInput.Earnings = _period.Earnings;
+			if (!_editingExpenseId.HasValue)
+			{
+				ResetExpenseInput();
+			}
+		}
+	}
+
+	private async Task SaveEarningsAsync()
+	{
+		if (_earningsInput.Earnings != decimal.Round(_earningsInput.Earnings, 2))
+		{
+			_message = "Enter earnings with no more than two decimal places.";
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var period = await db.PayPeriods.FindAsync(PeriodId);
+		if (period is null)
+		{
+			_period = null;
+			return;
+		}
+
+		period.Earnings = _earningsInput.Earnings;
+		await db.SaveChangesAsync();
+		_message = "Earnings saved.";
+		await LoadPeriodAsync();
+	}
+
+	private async Task SaveExpenseAsync()
+	{
+		if (_period is null || !_expenseInput.DueDate.HasValue)
+		{
+			return;
+		}
+
+		var dueDate = _expenseInput.DueDate.Value;
+		if (dueDate < _period.StartDate || dueDate > _period.EndDate)
+		{
+			_expenseError = "Choose a due date within this pay period.";
+			return;
+		}
+		if (_expenseInput.Amount != decimal.Round(_expenseInput.Amount, 2))
+		{
+			_expenseError = "Enter an amount with no more than two decimal places.";
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		Expense expense;
+		if (_editingExpenseId.HasValue)
+		{
+			expense = await db.Expenses.SingleOrDefaultAsync(item =>
+				item.Id == _editingExpenseId.Value && item.PayPeriodId == PeriodId) ?? throw new InvalidOperationException("The expense being edited no longer exists.");
+		}
+		else
+		{
+			expense = new Expense { PayPeriodId = PeriodId };
+			db.Expenses.Add(expense);
+		}
+
+		expense.Name = _expenseInput.Name.Trim();
+		expense.Amount = _expenseInput.Amount;
+		expense.DueDate = dueDate;
+		await db.SaveChangesAsync();
+
+		_editingExpenseId = null;
+		_expenseError = null;
+		_message = "Expense saved.";
+		ResetExpenseInput();
+		await LoadPeriodAsync();
+	}
+
+	private void BeginEdit(Expense expense)
+	{
+		_editingExpenseId = expense.Id;
+		_expenseInput = new ExpenseInput
+		{
+			Name = expense.Name,
+			Amount = expense.Amount,
+			DueDate = expense.DueDate
+		};
+		_expenseError = null;
+		_message = null;
+	}
+
+	private void CancelEdit()
+	{
+		_editingExpenseId = null;
+		_expenseError = null;
+		ResetExpenseInput();
+	}
+
+	private void ResetExpenseInput()
+	{
+		_expenseInput = new ExpenseInput
+		{
+			DueDate = _period?.StartDate ?? DateOnly.FromDateTime(DateTime.Today)
+		};
+	}
+
+	private async Task ChangeStatusAsync(int expenseId, ChangeEventArgs args)
+	{
+		var selectedStatus = args.Value?.ToString();
+		if (selectedStatus is not ("paid" or "unpaid" or "overdue"))
+		{
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var expense = await db.Expenses.SingleOrDefaultAsync(item => item.Id == expenseId && item.PayPeriodId == PeriodId);
+		if (expense is null)
+		{
+			return;
+		}
+
+		if (selectedStatus == "paid")
+		{
+			_paymentExpenseId = expenseId;
+			_paymentAccountId = null;
+			return;
+		}
+
+		expense.IsPaid = false;
+		var linkedTransaction = await db.BankTransactions.SingleOrDefaultAsync(transaction => transaction.ExpenseId == expense.Id);
+		if (linkedTransaction is not null)
+		{
+			db.BankTransactions.Remove(linkedTransaction);
+		}
+		await db.SaveChangesAsync();
+		_paymentExpenseId = null;
+		_paymentAccountId = null;
+		_message = "Expense status updated.";
+		await LoadPeriodAsync();
+	}
+
+	private async Task ConfirmPaidAsync()
+	{
+		if (!_paymentExpenseId.HasValue)
+		{
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var expense = await db.Expenses.Include(item => item.PayPeriod)
+			.SingleOrDefaultAsync(item => item.Id == _paymentExpenseId.Value && item.PayPeriodId == PeriodId);
+		if (expense is null)
+		{
+			_paymentExpenseId = null;
+			return;
+		}
+
+		if (_paymentAccountId.HasValue)
+		{
+			var account = await db.BankAccounts.AsNoTracking().SingleOrDefaultAsync(item => item.Id == _paymentAccountId.Value);
+			if (account is null)
+			{
+				_message = "The chosen account no longer exists.";
+				return;
+			}
+
+			var existingTransaction = await db.BankTransactions.SingleOrDefaultAsync(transaction => transaction.ExpenseId == expense.Id);
+			var otherTransactions = await db.BankTransactions.AsNoTracking()
+				.Where(transaction => transaction.ExpenseId != expense.Id)
+				.ToListAsync();
+			var availableBalance = BankLedger.Balance(account, otherTransactions);
+			if (availableBalance < expense.Amount)
+			{
+				_message = $"Insufficient funds. {account.Name} has {Currency(availableBalance)} available.";
+				return;
+			}
+
+			if (existingTransaction is not null)
+			{
+				db.BankTransactions.Remove(existingTransaction);
+			}
+			db.BankTransactions.Add(new BankTransaction
+			{
+				Type = BankTransactionType.Withdrawal,
+				FromAccountId = account.Id,
+				ExpenseId = expense.Id,
+				Amount = expense.Amount,
+				TransactionDate = DateOnly.FromDateTime(DateTime.Today),
+				Description = $"Expense: {expense.Name}"
+			});
+		}
+
+		expense.IsPaid = true;
+		await db.SaveChangesAsync();
+		_paymentExpenseId = null;
+		_paymentAccountId = null;
+		_message = "Expense marked paid.";
+		await LoadPeriodAsync();
+	}
+
+	private void CancelPaid()
+	{
+		_paymentExpenseId = null;
+		_paymentAccountId = null;
+	}
+
+	private void RequestDelete(int expenseId) => _pendingDeleteId = expenseId;
+
+	private void CancelDelete() => _pendingDeleteId = null;
+
+	private async Task DeleteExpenseAsync(int expenseId)
+	{
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var expense = await db.Expenses.SingleOrDefaultAsync(item => item.Id == expenseId && item.PayPeriodId == PeriodId);
+		if (expense is not null)
+		{
+			db.Expenses.Remove(expense);
+			await db.SaveChangesAsync();
+		}
+
+		_pendingDeleteId = null;
+		_message = "Expense deleted.";
+		await LoadPeriodAsync();
+	}
+
+	private async Task CopyPreviousPeriodAsync()
+	{
+		if (_period is null || _period.Expenses.Count > 0)
+		{
+			return;
+		}
+
+		var (previousYear, previousMonth, previousHalf) = PreviousPeriod(_period);
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var previous = await db.PayPeriods
+			.Include(period => period.Expenses)
+			.AsNoTracking()
+			.SingleOrDefaultAsync(period => period.Year == previousYear && period.Month == previousMonth && period.Half == previousHalf);
+		if (previous is null || previous.Expenses.Count == 0)
+		{
+			_message = "The preceding pay period has no expenses to copy.";
+			return;
+		}
+
+		var maxOffset = _period.EndDate.DayNumber - _period.StartDate.DayNumber;
+		foreach (var source in previous.Expenses)
+		{
+			var offset = source.DueDate.DayNumber - previous.StartDate.DayNumber;
+			var copied = new Expense
+			{
+				PayPeriodId = _period.Id,
+				Name = source.Name,
+				Amount = source.Amount,
+				DueDate = _period.StartDate.AddDays(Math.Clamp(offset, 0, maxOffset)),
+				IsPaid = false
+			};
+			db.Expenses.Add(copied);
+		}
+
+		await db.SaveChangesAsync();
+		_message = "Expenses copied from the preceding pay period. Review due dates and amounts.";
+		await LoadPeriodAsync();
+	}
+
+	private static (int Year, int Month, PayPeriodHalf Half) PreviousPeriod(PayPeriod period)
+	{
+		if (period.Half == PayPeriodHalf.Second)
+		{
+			return (period.Year, period.Month, PayPeriodHalf.First);
+		}
+
+		return period.Month == 1
+			? (period.Year - 1, 12, PayPeriodHalf.Second)
+			: (period.Year, period.Month - 1, PayPeriodHalf.Second);
+	}
+
+	private static string Currency(decimal amount) => amount.ToString("C2", PhilippineCulture);
+
+	private sealed class EarningsInput
+	{
+		[Range(typeof(decimal), "0", "999999999999.99")]
+		public decimal Earnings { get; set; }
+	}
+
+	private sealed class ExpenseInput
+	{
+		[Required]
+		[StringLength(100)]
+		public string Name { get; set; } = string.Empty;
+
+		[Range(typeof(decimal), "0.01", "999999999999.99")]
+		public decimal Amount { get; set; }
+
+		[Required]
+		public DateOnly? DueDate { get; set; }
+	}
+}

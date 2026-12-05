@@ -1,0 +1,35 @@
+@page
+@model Zenance.Web.Pages.Account.TwoFactorLoginModel
+@{
+	Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Two-factor sign in - Zenance</title>
+	<link rel="stylesheet" href="/_content/Zenance.Shared/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body>
+	<main class="container py-5" style="max-width: 32rem">
+		<h1 class="mb-4">Verify your sign-in</h1>
+		<p>Enter a code from your authenticator app, or select recovery code to use one of your saved codes.</p>
+		<form method="post">
+			<input type="hidden" asp-for="ReturnUrl" />
+			<input type="hidden" asp-for="RememberMe" />
+			<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+			<div class="mb-3">
+				<label asp-for="Input.Code" class="form-label">Verification code</label>
+				<input asp-for="Input.Code" class="form-control" autocomplete="one-time-code" autofocus />
+				<span asp-validation-for="Input.Code" class="text-danger"></span>
+			</div>
+			<div class="form-check mb-3">
+				<input asp-for="Input.UseRecoveryCode" class="form-check-input" />
+				<label asp-for="Input.UseRecoveryCode" class="form-check-label">Use a recovery code instead</label>
+			</div>
+			<button type="submit" class="btn btn-primary">Verify</button>
+		</form>
+	</main>
+</body>
+</html>

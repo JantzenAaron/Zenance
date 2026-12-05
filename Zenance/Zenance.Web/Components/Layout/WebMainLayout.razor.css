@@ -1,0 +1,222 @@
+.web-page {
+    min-height: 100vh;
+    background: #f6f7f3;
+    color: #202821;
+}
+
+.web-main {
+    min-width: 0;
+    width: 100%;
+}
+
+.web-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 4.5rem;
+    padding: .75rem clamp(1rem, 4vw, 3rem);
+    background: rgb(246 247 243 / 92%);
+    backdrop-filter: blur(16px);
+}
+
+.web-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    color: #202821;
+    font-family: "Segoe UI Variable Display", "Aptos Display", "Segoe UI", sans-serif;
+    font-size: 1.25rem;
+    font-weight: 720;
+    letter-spacing: -.045em;
+    text-decoration: none;
+}
+
+.brand-mark {
+    display: inline-grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border-radius: .7rem;
+    background: #ddf277;
+    color: #24311e;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -.08em;
+}
+
+.header-context {
+    color: #657067;
+    font-size: .9rem;
+}
+
+.header-context span {
+    padding: 0 .25rem;
+    color: #a4aca4;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    margin-left: auto;
+}
+
+.header-action {
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border: 1px solid #e7e9e2;
+    border-radius: 50%;
+    background: #fff;
+    color: #354139;
+    text-decoration: none;
+}
+
+.sign-out-link {
+    color: #69736b;
+    font-size: .85rem;
+    text-decoration: none;
+}
+
+.web-content {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 1.25rem clamp(1rem, 4vw, 3rem) 8rem;
+}
+
+.bottom-nav {
+    position: fixed;
+    right: 50%;
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    z-index: 30;
+    display: grid;
+    width: min(520px, calc(100vw - 2rem));
+    grid-template-columns: repeat(5, 1fr);
+    gap: .2rem;
+    padding: .45rem;
+    transform: translateX(50%);
+    border: 1px solid rgb(226 229 221 / 90%);
+    border-radius: 1.6rem;
+    background: rgb(255 255 255 / 94%);
+    box-shadow: 0 10px 35px rgb(34 45 34 / 15%);
+    backdrop-filter: blur(18px);
+}
+
+.bottom-nav .bottom-nav-item {
+    display: grid;
+    min-width: 0;
+    min-height: 3.65rem;
+    grid-template-rows: 1.35rem auto;
+    align-content: center;
+    justify-items: center;
+    gap: .28rem;
+    border-radius: 1.25rem;
+    color: #778078;
+    font-family: "Segoe UI Variable Text", "Aptos", "Segoe UI", sans-serif;
+    font-size: .7rem;
+    font-weight: 550;
+    line-height: 1;
+    text-align: center;
+    transition: background .18s ease, color .18s ease;
+}
+
+.bottom-nav .bottom-nav-icon {
+    display: grid;
+    width: 1.35rem;
+    height: 1.35rem;
+    place-items: center;
+}
+
+.bottom-nav .bottom-nav-item svg {
+    display: block;
+    width: 1.3rem;
+    height: 1.3rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.65;
+}
+
+.bottom-nav .bottom-nav-label {
+    display: block;
+    text-align: center;
+}
+
+.bottom-nav .bottom-nav-item.active {
+    background: #ddf277;
+    color: #25311f;
+}
+
+.bottom-nav .bottom-nav-item:hover {
+    color: #354b36;
+}
+
+@media (max-width: 600px) {
+    .web-header {
+        min-height: 4rem;
+        padding: .6rem 1rem;
+    }
+
+    .header-context,
+    .sign-out-link {
+        display: none;
+    }
+
+    .web-content {
+        padding: .5rem 1rem 7rem;
+    }
+
+    .bottom-nav {
+        bottom: max(.65rem, env(safe-area-inset-bottom));
+        width: calc(100vw - 2rem);
+        border-radius: 1.5rem;
+    }
+
+    .table-responsive {
+        overflow-x: auto;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .web-page,
+    .web-main {
+        background: #111713;
+        color: #edf2e8;
+    }
+
+    .web-header {
+        background: rgb(17 23 19 / 90%);
+    }
+
+    .web-brand {
+        color: #edf2e8;
+    }
+
+    .header-action {
+        border-color: #344039;
+        background: #202a23;
+        color: #e4ecdf;
+    }
+
+    .sign-out-link {
+        color: #b8c2b8;
+    }
+
+    .bottom-nav {
+        border-color: #364039;
+        background: rgb(31 40 34 / 94%);
+    }
+
+    .bottom-nav a {
+        color: #b8c2b8;
+    }
+
+    .bottom-nav a.active {
+        color: #25311f;
+    }
+}

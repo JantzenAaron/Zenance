@@ -1,0 +1,211 @@
+.credits-page-heading {
+    margin-bottom: 1.25rem;
+}
+
+.credits-page-heading h1 {
+    margin: .25rem 0;
+    font-size: clamp(1.7rem, 4vw, 2.3rem);
+    font-weight: 700;
+    letter-spacing: -.05em;
+}
+
+.credit-facility-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.credit-account-card,
+.credit-pending-panel,
+.credit-payments-panel,
+.credits-empty-state {
+    padding: 1.25rem;
+    border: 1px solid #eeefe9;
+    border-radius: 1.2rem;
+    background: #fff;
+    box-shadow: 0 8px 26px rgb(47 59 42 / 4%);
+}
+
+.credit-account-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.credit-account-heading h2,
+.credit-payments-panel h2,
+.credits-empty-state h2 {
+    margin: .2rem 0 0;
+    font-size: 1.1rem;
+}
+
+.credit-account-heading > a {
+    color: #64705f;
+    text-decoration: none;
+}
+
+.credit-account-metrics {
+    display: grid;
+    gap: .6rem;
+    margin-bottom: 1rem;
+}
+
+.credit-account-metrics > div {
+    display: flex;
+    justify-content: space-between;
+    gap: .6rem;
+    padding-bottom: .5rem;
+    border-bottom: 1px solid #f0f1ec;
+}
+
+.credit-account-metrics span {
+    color: #788276;
+    font-size: .82rem;
+}
+
+.credit-account-metrics strong,
+.credit-pending-total {
+    font-variant-numeric: tabular-nums;
+}
+
+.credit-facility-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+}
+
+.credit-facility-actions .credit-paid-status {
+    margin: 0;
+}
+
+.credit-owing {
+    color: #a56646 !important;
+}
+
+.credit-paid-status,
+.credits-empty-state p,
+.empty-list {
+    color: #788276;
+}
+
+.credit-pending-panel,
+.credit-payments-panel {
+    margin-top: 1rem;
+}
+
+.credit-pending-total {
+    font-size: 1.2rem;
+}
+
+.credit-payments-panel h2 {
+    margin-bottom: 1rem;
+}
+
+.amount-positive {
+    color: #278261;
+}
+
+.credit-payment-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    overflow-y: auto;
+    padding: 1rem;
+    background: rgb(25 33 27 / 45%);
+    backdrop-filter: blur(4px);
+}
+
+.credit-payment-dialog {
+    width: min(100%, 440px);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 1.4rem;
+    border: 1px solid #eeefe9;
+    border-radius: 1.2rem;
+    background: #fff;
+    box-shadow: 0 24px 70px rgb(14 22 15 / 22%);
+}
+
+.credit-payment-dialog-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.credit-payment-dialog-heading h2 {
+    margin: .2rem 0 0;
+    font-size: 1.15rem;
+}
+
+.credit-payment-close {
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 50%;
+    background: #f2f4ef;
+    color: #59645a;
+    font-size: 1.4rem;
+}
+
+.credit-payment-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .65rem;
+}
+
+@media (max-width: 575.98px) {
+    .credit-payment-backdrop {
+        align-items: end;
+        padding: .65rem;
+    }
+
+    .credit-payment-dialog {
+        width: 100%;
+        border-radius: 1.2rem 1.2rem .9rem .9rem;
+    }
+
+    .credit-facility-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .credit-facility-actions > * {
+        width: 100%;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    .credit-account-card,
+    .credit-pending-panel,
+    .credit-payments-panel,
+    .credits-empty-state,
+    .credit-payment-dialog {
+        border-color: #303b33;
+        background: #1a221d;
+        color: #e7eee3;
+    }
+
+    .credit-account-metrics > div {
+        border-color: #303b33;
+    }
+
+    .credit-account-metrics span,
+    .credit-paid-status,
+    .credits-empty-state p,
+    .empty-list {
+        color: #aab6a9;
+    }
+
+    .credit-payment-close {
+        background: #2a362d;
+        color: #e4ecdf;
+    }
+}

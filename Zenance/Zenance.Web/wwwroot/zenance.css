@@ -1,0 +1,371 @@
+html,
+body {
+  min-height: 100%;
+  background: #f6f7f3;
+  color: #202821;
+  font-family: "Segoe UI Variable Text", "Aptos", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+p {
+  letter-spacing: -.02em;
+}
+
+h1 {
+  color: #202821;
+  font-weight: 700;
+  letter-spacing: -.055em;
+}
+
+a {
+  color: #476648;
+}
+
+.bottom-nav a,
+.bottom-nav a:link,
+.bottom-nav a:visited,
+.bottom-nav a:hover,
+.bottom-nav a:focus,
+.bottom-nav a:active,
+.bottom-nav a .bottom-nav-label {
+  text-decoration: none !important;
+  text-decoration-line: none !important;
+}
+
+.bottom-nav .bottom-nav-item {
+  display: grid !important;
+  grid-template-rows: 1.35rem auto;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+}
+
+.bottom-nav .bottom-nav-icon,
+.bottom-nav .bottom-nav-label {
+  justify-self: center;
+  text-align: center;
+}
+
+.btn {
+  min-height: 42px;
+  border-radius: .75rem;
+  font-weight: 600;
+}
+
+.btn-primary {
+  border-color: #263a2a;
+  background: #263a2a;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  border-color: #344f38;
+  background: #344f38;
+}
+
+.form-control,
+.form-select {
+  min-height: 44px;
+  border-color: #e1e5dc;
+  border-radius: .7rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: #a7c667;
+  box-shadow: 0 0 0 .2rem rgb(191 219 126 / 22%);
+}
+
+.finance-card {
+  border-color: #eeefe9 !important;
+  border-radius: 1rem !important;
+  box-shadow: 0 8px 26px rgb(47 59 42 / 4%) !important;
+}
+
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: #303a31;
+  --bs-table-border-color: #edf0e9;
+  vertical-align: middle;
+}
+
+.table thead th {
+  color: #879087;
+  font-size: .73rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.table tfoot th {
+  color: #354336;
+}
+
+@media (prefers-color-scheme: dark) {
+  html,
+  body {
+    background: #111713;
+    color: #edf2e8;
+  }
+
+  h1,
+  h2,
+  h3,
+  .table tfoot th {
+    color: #edf2e8;
+  }
+
+  a {
+    color: #c8e889;
+  }
+
+  .finance-card,
+  .account-tile,
+  .dashboard-panel {
+    border-color: #303b33 !important;
+    background: #1a221d !important;
+    color: #e7eee3;
+  }
+
+  .finance-card p,
+  .page-intro,
+  .summary-label,
+  .section-heading p,
+  .account-name,
+  .empty-list,
+  .back-link,
+  .transaction-date {
+    color: #aab6a9 !important;
+  }
+
+  .form-control,
+  .form-select {
+    border-color: #3b483e;
+    background-color: #202a23;
+    color: #f0f4ed;
+  }
+
+  .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: #e2e9df;
+    --bs-table-border-color: #303b33;
+  }
+
+  .dashboard-panel .transaction-copy strong,
+  .dashboard-panel .period-stat strong {
+    color: #e7eee3;
+  }
+
+  .period-stat {
+    border-color: #303b33;
+    color: #aab6a9;
+  }
+}
+
+@media (max-width: 575.98px) {
+  h1 {
+    font-size: 1.65rem;
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+
+  .form-control,
+  .form-select {
+    min-height: 44px;
+  }
+}
+
+.bank-card {
+  --card-primary: #315d50;
+  --card-secondary: #183c36;
+  --card-accent: #d7ed9b;
+  position: relative;
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 1.15rem 1.25rem 1rem;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 1.15rem;
+  background: linear-gradient(125deg, var(--card-primary), var(--card-secondary));
+  box-shadow: 0 12px 24px rgb(26 39 29 / 18%);
+  color: #fff !important;
+  text-decoration: none !important;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.bank-card:hover,
+.bank-card:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 17px 30px rgb(26 39 29 / 24%);
+  color: #fff !important;
+  text-decoration: none !important;
+}
+
+.bank-card:focus-visible {
+  outline: 3px solid var(--card-accent);
+  outline-offset: 3px;
+}
+
+.card-glow {
+  position: absolute;
+  top: -5.5rem;
+  right: -3rem;
+  width: 14rem;
+  height: 14rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 12%);
+  filter: blur(1px);
+  pointer-events: none;
+}
+
+.card-topline,
+.card-footline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.card-topline strong {
+  overflow: hidden;
+  font-size: .95rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-symbol {
+  color: var(--card-accent);
+  font-size: 1.25rem;
+}
+
+.card-chip {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 2rem;
+  height: 1.45rem;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  overflow: hidden;
+  margin-top: .8rem;
+  border: 1px solid rgb(255 255 255 / 43%);
+  border-radius: .35rem;
+  background: rgb(255 255 255 / 60%);
+}
+
+.card-chip i {
+  border: .5px solid rgb(51 58 45 / 23%);
+}
+
+.card-balance-label {
+  position: relative;
+  z-index: 1;
+  margin-top: .65rem;
+  color: rgb(255 255 255 / 76%);
+  font-size: .59rem;
+  font-weight: 650;
+  letter-spacing: .12em;
+}
+
+.card-balance {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  margin-top: .05rem;
+  font-size: clamp(1.35rem, 3vw, 1.65rem);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-footline {
+  margin-top: auto;
+  padding-top: .65rem;
+  color: rgb(255 255 255 / 78%);
+  font-size: .55rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.bank-bpi { --card-primary: #aa1735; --card-secondary: #67152d; --card-accent: #f8b7c1; }
+.bank-bdo { --card-primary: #07529b; --card-secondary: #082f68; --card-accent: #ffd447; }
+.bank-metrobank { --card-primary: #164b87; --card-secondary: #0c2e5b; --card-accent: #e6494c; }
+.bank-unionbank { --card-primary: #c83d31; --card-secondary: #822b2a; --card-accent: #ff9a4c; }
+.bank-landbank { --card-primary: #258149; --card-secondary: #145335; --card-accent: #c5e87a; }
+.bank-pnb { --card-primary: #174e91; --card-secondary: #092f63; --card-accent: #e65455; }
+.bank-rcbc { --card-primary: #a92337; --card-secondary: #153f72; --card-accent: #f6a8a6; }
+.bank-security { --card-primary: #164e84; --card-secondary: #123b54; --card-accent: #56bd8b; }
+.bank-chinabank { --card-primary: #1762a2; --card-secondary: #103c72; --card-accent: #7bc5e8; }
+.bank-eastwest { --card-primary: #aa2838; --card-secondary: #18385f; --card-accent: #f39b98; }
+.bank-psbank { --card-primary: #1b65a0; --card-secondary: #163d77; --card-accent: #e96d65; }
+.bank-dbp { --card-primary: #26804e; --card-secondary: #145371; --card-accent: #a9dca2; }
+.bank-ucpb { --card-primary: #165897; --card-secondary: #12345f; --card-accent: #ec665b; }
+.bank-maybank { --card-primary: #f2c928; --card-secondary: #8d7212; --card-accent: #20221d; color: #1e251c !important; }
+.bank-maybank .card-balance-label, .bank-maybank .card-footline { color: rgb(28 34 27 / 76%); }
+.bank-maybank .card-symbol { color: #20221d; }
+.bank-hsbc { --card-primary: #d92935; --card-secondary: #9c1724; --card-accent: #fff; }
+.bank-citi { --card-primary: #1265a3; --card-secondary: #164475; --card-accent: #e4515c; }
+.bank-aub { --card-primary: #165795; --card-secondary: #123867; --card-accent: #f18a3d; }
+.bank-commerce { --card-primary: #d3ae1a; --card-secondary: #244b7d; --card-accent: #f5dc73; }
+.bank-pbb { --card-primary: #1b639a; --card-secondary: #1a514d; --card-accent: #75c39a; }
+.bank-sterling { --card-primary: #215e9a; --card-secondary: #263d75; --card-accent: #ed9b48; }
+.bank-robinsons { --card-primary: #1c6b8c; --card-secondary: #24574e; --card-accent: #91d69b; }
+.bank-gotyme { --card-primary: #16875c; --card-secondary: #075644; --card-accent: #e3ed51; }
+.bank-maya { --card-primary: #16936d; --card-secondary: #075341; --card-accent: #18251f; }
+.bank-tonik { --card-primary: #c25c91; --card-secondary: #704478; --card-accent: #f5b5d3; }
+.bank-gcash { --card-primary: #1686dd; --card-secondary: #07549c; --card-accent: #85d9ff; }
+.bank-shopeepay { --card-primary: #ee7625; --card-secondary: #a63e1d; --card-accent: #ffc27c; }
+.bank-grab { --card-primary: #15a66a; --card-secondary: #086448; --card-accent: #92edbd; }
+.bank-coinsph { --card-primary: #1672b9; --card-secondary: #174775; --card-accent: #d7efff; }
+.bank-palawanpay { --card-primary: #d2ae18; --card-secondary: #487344; --card-accent: #f3de76; }
+.bank-diskartech { --card-primary: #236bc2; --card-secondary: #a6273e; --card-accent: #91c9ff; }
+.bank-komo { --card-primary: #159d9e; --card-secondary: #155a83; --card-accent: #91e5df; }
+.bank-uno { --card-primary: #7650b6; --card-secondary: #345b8b; --card-accent: #c8a9f2; }
+.bank-seabank { --card-primary: #087c9b; --card-secondary: #15526f; --card-accent: #78d6d3; }
+.bank-lazada { --card-primary: #176fbd; --card-secondary: #ba532b; --card-accent: #ffae67; }
+.bank-bayad { --card-primary: #176fbd; --card-secondary: #b9532c; --card-accent: #ffad65; }
+.bank-starpay { --card-primary: #2374ae; --card-secondary: #1c684f; --card-accent: #83dcb1; }
+.bank-tayocash { --card-primary: #168b5a; --card-secondary: #12523c; --card-accent: #8ce2aa; }
+.bank-juancash { --card-primary: #216bbc; --card-secondary: #17694f; --card-accent: #8ad9ad; }
+.bank-cebuana { --card-primary: #d2ad18; --card-secondary: #245891; --card-accent: #ffe17c; }
+.bank-ussc { --card-primary: #1d69b1; --card-secondary: #ba642c; --card-accent: #ffba78; }
+.bank-vybe { --card-primary: #c9353d; --card-secondary: #bc5a2c; --card-accent: #ffad76; }
+.bank-easypay { --card-primary: #216fba; --card-secondary: #1b684f; --card-accent: #8ad6aa; }
+.bank-bizmoto { --card-primary: #216fba; --card-secondary: #1b684f; --card-accent: #8ad6aa; }
+.bank-wise { --card-primary: #157b55; --card-secondary: #155984; --card-accent: #8de5b5; }
+.bank-cimb { --card-primary: #b32385; --card-secondary: #623b8c; --card-accent: #f0a9dc; }
+.bank-maribank { --card-primary: #2764ad; --card-secondary: #554590; --card-accent: #b6a8ef; }
+.bank-uniondigital { --card-primary: #dc7628; --card-secondary: #2a639c; --card-accent: #ffc17a; }
+.bank-ownbank { --card-primary: #27854c; --card-secondary: #17593a; --card-accent: #a8e68e; }
+.bank-netbank { --card-primary: #236ca4; --card-secondary: #1d6951; --card-accent: #85d6aa; }
+.bank-ofb { --card-primary: #215ca0; --card-secondary: #244879; --card-accent: #f4d447; }
+.bank-standard-chartered { --card-primary: #218557; --card-secondary: #155579; --card-accent: #9de0ae; }
+.bank-shinhan { --card-primary: #2163a2; --card-secondary: #153e75; --card-accent: #8dc8f0; }
+.bank-ctbc { --card-primary: #b52838; --card-secondary: #225889; --card-accent: #ee9b9e; }
+.bank-yuanta { --card-primary: #24699f; --card-secondary: #1c684f; --card-accent: #8bd4aa; }
+.bank-bank-of-china { --card-primary: #bd2837; --card-secondary: #791d2d; --card-accent: #ffb0ac; }
+.bank-veterans { --card-primary: #205d91; --card-secondary: #7e2936; --card-accent: #e9a0a4; }
+.bank-pbcom { --card-primary: #bc2939; --card-secondary: #76232f; --card-accent: #fff; }
+.bank-default { --card-primary: #536f60; --card-secondary: #2c493e; --card-accent: #d7ed9b; }
+
+@media (prefers-color-scheme: dark) {
+  .bank-card {
+    box-shadow: 0 14px 28px rgb(0 0 0 / 28%);
+  }
+}

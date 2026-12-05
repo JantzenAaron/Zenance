@@ -1,0 +1,295 @@
+.accounts-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.35rem;
+}
+
+.accounts-heading h1 {
+    margin: .25rem 0;
+    letter-spacing: -.05em;
+}
+
+.accounts-eyebrow {
+    margin: 0;
+    color: #889187;
+    font-size: .68rem;
+    font-weight: 750;
+    letter-spacing: .13em;
+}
+
+.page-intro {
+    margin: 0;
+    color: #788278;
+}
+
+.add-account-menu {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.add-account-menu summary {
+    display: flex;
+    min-height: 2.8rem;
+    align-items: center;
+    gap: .45rem;
+    padding: .6rem 1rem;
+    border: 1px solid #dfe5d6;
+    border-radius: 999px;
+    background: #fff;
+    color: #334633;
+    cursor: pointer;
+    font-size: .85rem;
+    font-weight: 650;
+    list-style: none;
+    white-space: nowrap;
+}
+
+.add-account-menu summary::-webkit-details-marker {
+    display: none;
+}
+
+.add-account-menu summary span {
+    font-size: 1.15rem;
+}
+
+.add-account-popover {
+    position: absolute;
+    top: calc(100% + .65rem);
+    right: 0;
+    z-index: 20;
+    width: min(340px, calc(100vw - 2rem));
+    padding: 1.2rem;
+    border: 1px solid #e9ece5;
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 18px 45px rgb(34 45 34 / 15%);
+}
+
+.add-account-popover h2 {
+    margin: 0 0 .35rem;
+    font-size: 1rem;
+}
+
+.add-account-popover p {
+    color: #7d877d;
+    font-size: .82rem;
+}
+
+.add-account-popover .btn {
+    width: 100%;
+}
+
+.wallet-overview {
+    overflow: hidden;
+    padding: 1.35rem;
+    border: 1px solid #eeefe9;
+    border-radius: 1.35rem;
+    background: #fff;
+    box-shadow: 0 8px 26px rgb(47 59 42 / 4%);
+}
+
+.wallet-total {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+}
+
+.total-icon {
+    display: grid;
+    width: 2.65rem;
+    height: 2.65rem;
+    place-items: center;
+    border-radius: .85rem;
+    background: #e8f4cd;
+    color: #536b38;
+    font-weight: 700;
+}
+
+.wallet-total > div {
+    display: flex;
+    flex-direction: column;
+    gap: .1rem;
+}
+
+.total-label {
+    color: #828b81;
+    font-size: .75rem;
+}
+
+.wallet-total strong {
+    color: #26332a;
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.carousel-hint {
+    display: flex;
+    justify-content: space-between;
+    margin: 1.4rem 0 .6rem;
+    color: #929a90;
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .11em;
+}
+
+.carousel-hint span:last-child {
+    font-size: .9rem;
+    letter-spacing: .1em;
+}
+
+.account-carousel {
+    display: grid;
+    grid-auto-columns: minmax(250px, 310px);
+    grid-auto-flow: column;
+    gap: 1rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: .3rem .1rem .85rem;
+    scroll-padding-inline: .1rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-color: #cbd4c3 transparent;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+}
+
+.account-carousel::-webkit-scrollbar {
+    height: .35rem;
+}
+
+.account-carousel::-webkit-scrollbar-thumb {
+    border-radius: 99px;
+    background: #cbd4c3;
+}
+
+.account-carousel .bank-card {
+    width: 100%;
+    scroll-snap-align: start;
+}
+
+.carousel-dots {
+    display: flex;
+    justify-content: center;
+    gap: .35rem;
+    margin-top: .35rem;
+}
+
+.carousel-dots span {
+    width: .35rem;
+    height: .35rem;
+    border-radius: 50%;
+    background: #dce1d7;
+}
+
+.carousel-dots span:first-child {
+    width: 1rem;
+    border-radius: 99px;
+    background: #c5df74;
+}
+
+.empty-accounts {
+    display: flex;
+    min-height: 300px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 2rem;
+    border: 1px dashed #dce3d6;
+    border-radius: 1.4rem;
+    background: rgb(255 255 255 / 70%);
+    text-align: center;
+}
+
+.empty-card-icon {
+    display: grid;
+    width: 3.5rem;
+    height: 3.5rem;
+    place-items: center;
+    margin-bottom: .85rem;
+    border-radius: 1rem;
+    background: #e8f4cd;
+    color: #526b35;
+    font-size: 1.5rem;
+}
+
+.empty-accounts h2 {
+    margin: 0 0 .35rem;
+    font-size: 1.1rem;
+}
+
+.empty-accounts p {
+    max-width: 360px;
+    color: #7d877d;
+    font-size: .86rem;
+}
+
+.empty-add-account .add-account-popover {
+    right: 50%;
+    transform: translateX(50%);
+    text-align: left;
+}
+
+@media (prefers-color-scheme: dark) {
+    .wallet-overview {
+        border-color: #303b33;
+        background: #1a221d;
+    }
+
+    .wallet-total strong {
+        color: #e7eee3;
+    }
+
+    .add-account-menu summary,
+    .add-account-popover,
+    .empty-accounts {
+        border-color: #303b33;
+        background: #1a221d;
+        color: #e7eee3;
+    }
+
+    .add-account-popover p,
+    .empty-accounts p {
+        color: #aab6a9;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .accounts-heading {
+        align-items: flex-start;
+    }
+
+    .accounts-heading h1 {
+        font-size: 1.65rem;
+    }
+
+    .accounts-heading .page-intro {
+        max-width: 260px;
+        font-size: .84rem;
+    }
+
+    .accounts-heading > .add-account-menu > summary {
+        width: 2.8rem;
+        justify-content: center;
+        overflow: hidden;
+        padding: .45rem;
+        font-size: 0;
+    }
+
+    .accounts-heading > .add-account-menu > summary span {
+        font-size: 1.25rem;
+    }
+
+    .wallet-overview {
+        margin: 0 -.15rem;
+        padding: 1rem;
+        border-radius: 1.15rem;
+    }
+
+    .account-carousel {
+        grid-auto-columns: minmax(250px, 84vw);
+        gap: .8rem;
+        margin-right: -1rem;
+        padding-right: 1rem;
+    }
+}

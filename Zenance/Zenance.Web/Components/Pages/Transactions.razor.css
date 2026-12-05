@@ -1,0 +1,80 @@
+.transactions-page-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.transactions-page-heading h1 {
+    margin: .25rem 0;
+    font-size: clamp(1.7rem, 4vw, 2.35rem);
+    font-weight: 700;
+    letter-spacing: -.055em;
+}
+
+.transactions-page-heading .eyebrow {
+    margin: 0;
+    color: #8a9387;
+    font-size: .68rem;
+    font-weight: 750;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+}
+
+.transactions-page-heading .transaction-create-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .65rem .95rem;
+    border: 0;
+    border-radius: 999px;
+    background: #dff27c;
+    color: #33412a;
+    font-size: .82rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.transactions-page-panel {
+    min-height: 15rem;
+}
+
+.transactions-page-panel .table {
+    margin-bottom: 0;
+}
+
+.transactions-page-panel .table th {
+    color: #788276;
+    font-size: .75rem;
+    font-weight: 650;
+    text-transform: uppercase;
+}
+
+.amount-positive {
+    color: #278261;
+}
+
+.amount-negative {
+    color: #a56646;
+}
+
+.empty-transactions {
+    display: grid;
+    min-height: 12rem;
+    align-content: center;
+    justify-items: start;
+    gap: .75rem;
+}
+
+.empty-transactions p {
+    margin: 0;
+    color: #848d83;
+}
+
+@media (max-width: 575.98px) {
+    .transactions-page-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

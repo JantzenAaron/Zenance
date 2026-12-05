@@ -1,0 +1,148 @@
+@page "/"
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Zenance.Web.Data
+@inject IDbContextFactory<ZenanceIdentityDbContext> DbContextFactory
+
+<PageTitle>Overview | Zenance</PageTitle>
+
+<div class="dashboard-heading">
+	<div>
+		<p class="eyebrow">@DateTime.Today.ToString("dddd, MMMM d", CultureInfo.GetCultureInfo("en-PH")).ToUpperInvariant()</p>
+		<h1>Your money, in focus.</h1>
+		<p class="page-intro">A little more clarity about where your money goes.</p>
+	</div>
+	<button type="button" class="dashboard-add-expense" aria-label="Add expense" title="Add expense" @onclick="OpenTransactionForm">+</button>
+</div>
+
+<section class="balance-hero" aria-label="Current balance across all accounts">
+	<div class="balance-orb balance-orb-one"></div>
+	<div class="balance-orb balance-orb-two"></div>
+	<div class="balance-topline">
+		<span class="balance-label">Personal · All accounts</span>
+		<button type="button" class="balance-visibility-toggle" @onclick="ToggleCurrentMoneyVisibility" aria-label="@(_hideCurrentMoney ? "Show current money" : "Hide current money")" title="@(_hideCurrentMoney ? "Show current money" : "Hide current money")">
+			<span aria-hidden="true">@(_hideCurrentMoney ? "◎" : "◉")</span>
+		</button>
+	</div>
+	<p class="balance-caption">Current money</p>
+	<strong class="balance-amount">@(_hideCurrentMoney ? "-----" : Currency(_currentMoney))</strong>
+	<div class="balance-bottomline">
+		<a class="accounts-chip" href="/accounts"><span aria-hidden="true">▤</span> @_accountCount account(s)</a>
+		<span class="currency-chip">PHP <span aria-hidden="true">⌄</span></span>
+	</div>
+</section>
+
+<section class="dashboard-panel transactions-panel transactions-expanded">
+	<div class="panel-heading">
+		<div>
+			<p class="eyebrow">YOUR ACCOUNT ACTIVITY</p>
+			<h2>Transactions</h2>
+		</div>
+		<a class="text-action" href="/transactions">See all <span aria-hidden="true">↗</span></a>
+	</div>
+	@if (_recentTransactions.Count == 0)
+	{
+		<p class="empty-state-inline">Your expenses, deposits, withdrawals and transfers will show up here.</p>
+	}
+	else
+	{
+		<div class="transaction-list">
+			@foreach (var transaction in _recentTransactions)
+			{
+				<a class="transaction-row" href="/transactions">
+					<span class="transaction-icon @transaction.IconClass" aria-hidden="true">@transaction.Icon</span>
+					<span class="transaction-copy"><strong>@transaction.Title</strong><small>@transaction.Detail</small></span>
+					<span class="transaction-amount @transaction.AmountClass">@transaction.Amount</span>
+				</a>
+			}
+		</div>
+	}
+</section>
+
+@if (_showTransactionForm)
+{
+	<TransactionEntryDialog OnSaved="OnTransactionSavedAsync" OnClose="CloseTransactionForm" />
+}
+
+<ToastNotification Message="@_notification" Version="_notificationVersion" />
+
+@code {
+	private static readonly CultureInfo PhilippineCulture = CultureInfo.GetCultureInfo("en-PH");
+	private List<TransactionRow> _recentTransactions = [];
+	private decimal _currentMoney;
+	private int _accountCount;
+	private bool _showTransactionForm;
+	private bool _hideCurrentMoney;
+	private int _notificationVersion;
+	private string? _notification;
+
+	protected override Task OnInitializedAsync() => LoadDashboardAsync();
+
+	private async Task LoadDashboardAsync()
+	{
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var accounts = await db.BankAccounts.AsNoTracking().ToListAsync();
+		var transactions = await db.BankTransactions
+			.Include(transaction => transaction.FromAccount)
+			.Include(transaction => transaction.ToAccount)
+			.Include(transaction => transaction.Expense)
+			.AsNoTracking()
+			.OrderByDescending(transaction => transaction.TransactionDate)
+			.ThenByDescending(transaction => transaction.Id)
+			.Take(6)
+			.ToListAsync();
+		var allTransactions = await db.BankTransactions.AsNoTracking().ToListAsync();
+		_accountCount = accounts.Count;
+		_currentMoney = accounts.Sum(account => BankLedger.Balance(account, allTransactions));
+		_recentTransactions = transactions.Select(ToTransactionRow).ToList();
+	}
+
+	private static TransactionRow ToTransactionRow(BankTransaction transaction)
+	{
+		var title = transaction.Type switch
+		{
+			BankTransactionType.Deposit => string.IsNullOrWhiteSpace(transaction.Description) ? "Money added" : transaction.Description,
+			BankTransactionType.Withdrawal => transaction.Expense?.Name ?? "Withdrawal",
+			BankTransactionType.Purchase => transaction.Description,
+			BankTransactionType.Transfer => transaction.FromAccount?.Name is { } from && transaction.ToAccount?.Name is { } to ? $"{from} → {to}" : "Account transfer",
+			_ => transaction.Type.ToString()
+		};
+		var (icon, iconClass, amountClass, amount) = transaction.Type switch
+		{
+			BankTransactionType.Deposit => ("↙", "incoming", "transaction-positive", $"+{Currency(transaction.Amount)}"),
+			BankTransactionType.Withdrawal or BankTransactionType.Purchase => ("↗", "outgoing", "", $"−{Currency(transaction.Amount)}"),
+			_ => ("↔", "transfer", "", Currency(transaction.Amount))
+		};
+		var detail = transaction.Type == BankTransactionType.Purchase
+			? $"{transaction.Quantity} item(s) · {transaction.FromAccount?.Name} · {transaction.TransactionDate.ToString("MMM d", PhilippineCulture)}"
+			: $"{(transaction.Type == BankTransactionType.Deposit ? "Incoming" : transaction.Type.ToString())} · {transaction.TransactionDate.ToString("MMM d", PhilippineCulture)}";
+		return new TransactionRow { Title = title, Detail = detail, Amount = amount, AmountClass = amountClass, Icon = icon, IconClass = iconClass };
+	}
+
+	private void OpenTransactionForm() => _showTransactionForm = true;
+
+	private void ToggleCurrentMoneyVisibility() => _hideCurrentMoney = !_hideCurrentMoney;
+
+	private void CloseTransactionForm() => _showTransactionForm = false;
+
+	private async Task OnTransactionSavedAsync()
+	{
+		_showTransactionForm = false;
+		_notification = "Expense recorded.";
+		_notificationVersion++;
+		await LoadDashboardAsync();
+	}
+
+	private static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => char.ToUpperInvariant(part[0])));
+	private static string Currency(decimal amount) => amount.ToString("C2", PhilippineCulture);
+
+	private sealed class TransactionRow
+	{
+		public string Title { get; init; } = string.Empty;
+		public string Detail { get; init; } = string.Empty;
+		public string Amount { get; init; } = string.Empty;
+		public string AmountClass { get; init; } = string.Empty;
+		public string Icon { get; init; } = string.Empty;
+		public string IconClass { get; init; } = string.Empty;
+	}
+}

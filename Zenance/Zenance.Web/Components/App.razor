@@ -1,0 +1,33 @@
+﻿@using Microsoft.AspNetCore.Components.Authorization
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#172033" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <base href="/" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <ResourcePreloader />
+    <title>Zenance</title>
+    <link rel="stylesheet" href="_content/Zenance.Shared/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="_content/Zenance.Shared/app.css" />
+    <link rel="stylesheet" href="Zenance.Web.styles.css" />
+    <link rel="stylesheet" href="/zenance.css?v=3" />
+    <ImportMap />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+
+<body>
+    <WebRoutes @rendermode="InteractiveServer" />
+    <ReconnectModal />
+    <script src="/pwa-register.js"></script>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+
+</html>

@@ -1,0 +1,173 @@
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Zenance.Web.Data
+@inject IDbContextFactory<ZenanceIdentityDbContext> DbContextFactory
+
+<div class="transaction-entry-backdrop" @onclick="CloseAsync">
+	<section class="transaction-entry-dialog" role="dialog" aria-modal="true" aria-labelledby="transaction-entry-title" @onclick:stopPropagation="true">
+		<header class="transaction-entry-header">
+			<div>
+				<p class="transaction-entry-eyebrow">PURCHASE DETAILS</p>
+				<h2 id="transaction-entry-title">Add an expense</h2>
+			</div>
+			<button class="transaction-entry-close" type="button" aria-label="Close" @onclick="CloseAsync">×</button>
+		</header>
+
+		@if (!string.IsNullOrWhiteSpace(_message))
+		{
+			<div class="alert alert-warning" role="alert">@_message</div>
+		}
+
+		@if (_accounts.Count == 0)
+		{
+			<p class="transaction-entry-message">No account has available funds. Add money to an account before recording an expense.</p>
+			<div class="transaction-entry-actions">
+				<a class="btn btn-primary" href="/accounts">Go to accounts</a>
+				<button class="btn btn-outline-secondary" type="button" @onclick="CloseAsync">Close</button>
+			</div>
+		}
+		else
+		{
+			<EditForm Model="_input" OnValidSubmit="SaveAsync">
+				<DataAnnotationsValidator />
+				<ValidationSummary />
+				<div class="mb-3">
+					<label class="form-label" for="purchase-item">What did you buy?</label>
+					<InputText id="purchase-item" class="form-control" @bind-Value="_input.Item" maxlength="100" placeholder="Coffee" />
+					<ValidationMessage For="@(() => _input.Item)" />
+				</div>
+				<div class="row g-3">
+					<div class="col-7 mb-3">
+						<label class="form-label" for="purchase-amount">Total amount (PHP)</label>
+						<InputNumber id="purchase-amount" class="form-control" @bind-Value="_input.Amount" step="0.01" />
+						<ValidationMessage For="@(() => _input.Amount)" />
+					</div>
+					<div class="col-5 mb-3">
+						<label class="form-label" for="purchase-quantity">Quantity</label>
+						<InputNumber id="purchase-quantity" class="form-control" @bind-Value="_input.Quantity" min="1" max="100000" />
+						<ValidationMessage For="@(() => _input.Quantity)" />
+					</div>
+				</div>
+				<div class="mb-3">
+					<label class="form-label" for="purchase-date">Date</label>
+					<InputDate id="purchase-date" class="form-control" @bind-Value="_input.Date" />
+					<ValidationMessage For="@(() => _input.Date)" />
+				</div>
+				<div class="mb-3">
+					<label class="form-label" for="purchase-account">Account used</label>
+					<InputSelect id="purchase-account" class="form-select" @bind-Value="_input.AccountId">
+						<option value="">Choose an account</option>
+						@foreach (var account in _accounts)
+						{
+							<option value="@account.Id">@account.Name — @Currency(account.Balance)</option>
+						}
+					</InputSelect>
+					<ValidationMessage For="@(() => _input.AccountId)" />
+				</div>
+				<div class="mb-3">
+					<label class="form-label" for="purchase-note">Note (optional)</label>
+					<InputText id="purchase-note" class="form-control" @bind-Value="_input.Note" maxlength="97" />
+				</div>
+				<div class="transaction-entry-actions">
+					<button class="btn btn-outline-secondary" type="button" @onclick="CloseAsync">Cancel</button>
+					<button class="btn btn-primary" type="submit">Save expense</button>
+				</div>
+			</EditForm>
+		}
+	</section>
+</div>
+
+@code {
+	[Parameter]
+	public EventCallback OnSaved { get; set; }
+
+	[Parameter]
+	public EventCallback OnClose { get; set; }
+
+	private readonly PurchaseInput _input = new();
+	private List<AccountOption> _accounts = [];
+	private string? _message;
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadAccountsAsync();
+	}
+
+	private async Task LoadAccountsAsync()
+	{
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var accounts = await db.BankAccounts.AsNoTracking().OrderBy(account => account.Name).ToListAsync();
+		var transactions = await db.BankTransactions.AsNoTracking().ToListAsync();
+		_accounts = accounts
+			.Select(account => new AccountOption(account.Id, account.Name, BankLedger.Balance(account, transactions)))
+			.Where(account => account.Balance > 0)
+			.ToList();
+	}
+
+	private async Task SaveAsync()
+	{
+		if (_input.AccountId is null || _input.Date is null || _input.Amount <= 0 || _input.Amount > 999999999999.99m || _input.Amount != decimal.Round(_input.Amount, 2) || _input.Quantity is < 1 or > 100000)
+		{
+			_message = "Enter a valid amount, quantity, date, and account.";
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var account = await db.BankAccounts.AsNoTracking().SingleOrDefaultAsync(item => item.Id == _input.AccountId.Value);
+		if (account is null)
+		{
+			_message = "That account is no longer available. Choose another account.";
+			await LoadAccountsAsync();
+			return;
+		}
+
+		var transactions = await db.BankTransactions.AsNoTracking().ToListAsync();
+		var balance = BankLedger.Balance(account, transactions);
+		if (balance < _input.Amount)
+		{
+			_message = $"Insufficient funds. This account has {Currency(balance)} available.";
+			await LoadAccountsAsync();
+			return;
+		}
+
+		db.BankTransactions.Add(new BankTransaction
+		{
+			Type = BankTransactionType.Purchase,
+			FromAccountId = _input.AccountId.Value,
+			Amount = _input.Amount,
+			Quantity = _input.Quantity,
+			TransactionDate = _input.Date.Value,
+			Description = string.IsNullOrWhiteSpace(_input.Note) ? _input.Item.Trim() : $"{_input.Item.Trim()} — {_input.Note.Trim()}"
+		});
+		await db.SaveChangesAsync();
+		await OnSaved.InvokeAsync();
+	}
+
+	private Task CloseAsync() => OnClose.InvokeAsync();
+
+	private static string Currency(decimal amount) => amount.ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
+
+	private sealed record AccountOption(int Id, string Name, decimal Balance);
+
+	private sealed class PurchaseInput
+	{
+		[Required, StringLength(100)]
+		public string Item { get; set; } = string.Empty;
+
+		[Range(typeof(decimal), "0.01", "999999999999.99")]
+		public decimal Amount { get; set; }
+
+		[Range(1, 100000)]
+		public int Quantity { get; set; } = 1;
+
+		[Required]
+		public DateOnly? Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+
+		[Required]
+		public int? AccountId { get; set; }
+
+		[StringLength(97)]
+		public string Note { get; set; } = string.Empty;
+	}
+}

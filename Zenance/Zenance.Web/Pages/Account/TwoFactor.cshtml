@@ -1,0 +1,69 @@
+@page
+@model Zenance.Web.Pages.Account.TwoFactorModel
+@{
+	Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Authenticator settings - Zenance</title>
+	<link rel="stylesheet" href="/_content/Zenance.Shared/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body>
+	<main class="container py-5" style="max-width: 40rem">
+		<h1 class="mb-4">Authenticator security</h1>
+		<a href="/" class="d-inline-block mb-3">Back to Zenance</a>
+		@if (!string.IsNullOrEmpty(Model.StatusMessage))
+		{
+			<p class="alert alert-info">@Model.StatusMessage</p>
+		}
+		@if (Model.IsEnabled)
+		{
+			<p>Authenticator verification is enabled. You have @Model.RecoveryCodesRemaining recovery codes remaining.</p>
+			@if (Model.RecoveryCodes is not null)
+			{
+				<h2 class="h5">Save these recovery codes</h2>
+				<p>Each code can be used once if you cannot access your authenticator.</p>
+				<ul>
+					@foreach (var code in Model.RecoveryCodes)
+					{
+						<li><code>@code</code></li>
+					}
+				</ul>
+			}
+			<form method="post" asp-page-handler="Disable">
+				<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+				<div class="mb-3">
+					<label asp-for="Input.Code" class="form-label">Current authenticator code</label>
+					<input asp-for="Input.Code" class="form-control" autocomplete="one-time-code" />
+					<span asp-validation-for="Input.Code" class="text-danger"></span>
+				</div>
+				<button type="submit" class="btn btn-outline-danger">Disable two-factor authentication</button>
+			</form>
+		}
+		else
+		{
+			<p>Add this account to an authenticator app using the key or setup URI below, then enter the app's six-digit code.</p>
+			<div class="mb-3">
+				<label class="form-label">Setup key</label>
+				<p><code>@Model.AuthenticatorKey</code></p>
+			</div>
+			<details class="mb-3">
+				<summary>Show authenticator setup URI</summary>
+				<p class="mt-2"><code>@Model.AuthenticatorUri</code></p>
+			</details>
+			<form method="post" asp-page-handler="Enable">
+				<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+				<div class="mb-3">
+					<label asp-for="Input.Code" class="form-label">Authenticator code</label>
+					<input asp-for="Input.Code" class="form-control" autocomplete="one-time-code" />
+					<span asp-validation-for="Input.Code" class="text-danger"></span>
+				</div>
+				<button type="submit" class="btn btn-primary">Enable two-factor authentication</button>
+			</form>
+		}
+	</main>
+</body>
+</html>

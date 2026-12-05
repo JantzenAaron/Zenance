@@ -1,0 +1,419 @@
+@page "/credits"
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Zenance.Web.Data
+@inject IDbContextFactory<ZenanceIdentityDbContext> DbContextFactory
+
+<PageTitle>Credit | Zenance</PageTitle>
+
+<div class="credits-page-heading">
+	<div>
+		<p class="credit-eyebrow">CREDIT MANAGEMENT</p>
+		<h1>Credit &amp; pending payments</h1>
+		<p class="page-intro">Track card limits, purchases, and what you still owe.</p>
+	</div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+	<div class="alert alert-warning" role="alert">@_error</div>
+}
+
+@if (_facilities.Count == 0)
+{
+	<section class="finance-card credits-empty-state">
+		<h2>No credit facilities yet</h2>
+		<p>Open a bank account and activate its credit facility by setting a card limit.</p>
+		<a class="btn btn-primary" href="/accounts">Go to accounts</a>
+	</section>
+}
+else
+{
+	<section class="credit-facility-grid" aria-label="Credit accounts">
+		@foreach (var facility in _facilities)
+		{
+			<article class="finance-card credit-account-card">
+				<div class="credit-account-heading">
+					<div>
+						<p class="credit-eyebrow">@facility.Account.Name</p>
+					<h2>Credit card</h2>
+					</div>
+					<a href="/accounts/@facility.Account.Id" aria-label="Open @facility.Account.Name account">↗</a>
+				</div>
+				<div class="credit-account-metrics">
+					<div><span>Credit limit</span><strong>@Currency(facility.Limit)</strong></div>
+					<div><span>Pending payment</span><strong class="credit-owing">@Currency(facility.Outstanding)</strong></div>
+					<div><span>Available</span><strong>@Currency(Math.Max(0, facility.Limit - facility.Outstanding))</strong></div>
+				</div>
+				<div class="credit-facility-actions">
+					<button class="btn btn-outline-secondary" type="button" @onclick="() => OpenPurchase(facility)">Add purchase</button>
+					@if (facility.Outstanding > 0)
+					{
+						<button class="btn btn-primary" type="button" @onclick="() => OpenPayment(facility)">Make a payment</button>
+					}
+					else
+					{
+						<p class="credit-paid-status">No payment is due. There is no outstanding balance.</p>
+					}
+				</div>
+			</article>
+		}
+	</section>
+
+	<section class="finance-card credit-pending-panel">
+		<div class="credit-account-heading">
+			<div>
+				<p class="credit-eyebrow">OUTSTANDING BALANCES</p>
+				<h2>Pending payments</h2>
+			</div>
+			<strong class="credit-pending-total">@Currency(_facilities.Sum(facility => facility.Outstanding))</strong>
+		</div>
+		@if (!_pendingCharges.Any())
+		{
+			<p class="empty-list">You have no pending credit payments.</p>
+		}
+		else
+		{
+			<div class="table-responsive">
+				<table class="table align-middle">
+					<thead><tr><th>Date</th><th>Credit account</th><th>Purchase</th><th class="text-end">Amount</th><th></th></tr></thead>
+					<tbody>
+						@foreach (var pending in _pendingCharges)
+						{
+							var charge = pending.Transaction;
+							<tr>
+								<td>@charge.TransactionDate.ToString("MMM d, yyyy", PhilippineCulture)</td>
+								<td>@charge.BankAccount.Name</td>
+								<td>@charge.Description</td>
+								<td class="text-end credit-owing">@Currency(pending.Remaining)</td>
+								<td><button class="btn btn-sm btn-outline-primary" type="button" @onclick="() => OpenPayment(_facilities.Single(facility => facility.Account.Id == charge.BankAccountId))">Pay</button></td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+
+	<section class="finance-card credit-payments-panel">
+		<h2>Recent credit activity</h2>
+		@if (_activity.Count == 0)
+		{
+			<p class="empty-list">Credit purchases and payments will appear here.</p>
+		}
+		else
+		{
+			<div class="table-responsive">
+				<table class="table align-middle">
+					<thead><tr><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th class="text-end">Amount</th></tr></thead>
+					<tbody>
+						@foreach (var transaction in _activity)
+						{
+							<tr>
+								<td>@transaction.TransactionDate.ToString("MMM d, yyyy", PhilippineCulture)</td>
+								<td>@transaction.BankAccount.Name</td>
+								<td>@(transaction.Description.Length == 0 ? (transaction.PaidFromAccount is null ? "Credit purchase" : $"Paid from {transaction.PaidFromAccount.Name}") : transaction.Description)</td>
+								<td>@(transaction.Type == CreditTransactionType.Charge ? "Credit purchase" : "Payment")</td>
+								<td class="text-end @(transaction.Type == CreditTransactionType.Charge ? "credit-owing" : "amount-positive")">@(transaction.Type == CreditTransactionType.Charge ? "−" : "+")@Currency(transaction.Amount)</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+}
+
+@if (_purchaseFacility is not null)
+{
+	<div class="credit-payment-backdrop" @onclick="ClosePurchase">
+		<section class="credit-payment-dialog" role="dialog" aria-modal="true" aria-labelledby="credit-purchase-title" @onclick:stopPropagation="true">
+			<header class="credit-payment-dialog-heading">
+				<div><p class="credit-eyebrow">@_purchaseFacility.Account.Name</p><h2 id="credit-purchase-title">Add credit purchase</h2></div>
+				<button class="credit-payment-close" type="button" aria-label="Close" @onclick="ClosePurchase">×</button>
+			</header>
+			@if (!string.IsNullOrWhiteSpace(_error))
+			{
+				<div class="alert alert-warning" role="alert">@_error</div>
+			}
+			<EditForm Model="_purchaseInput" OnValidSubmit="SavePurchaseAsync">
+				<DataAnnotationsValidator />
+				<div class="mb-3">
+					<label class="form-label" for="credit-purchase-description">Description</label>
+					<InputText id="credit-purchase-description" class="form-control" @bind-Value="_purchaseInput.Description" maxlength="200" />
+					<ValidationMessage For="@(() => _purchaseInput.Description)" />
+				</div>
+				<div class="mb-3">
+					<label class="form-label" for="credit-purchase-amount">Amount (PHP)</label>
+					<InputNumber id="credit-purchase-amount" class="form-control" @bind-Value="_purchaseInput.Amount" step="0.01" />
+					<ValidationMessage For="@(() => _purchaseInput.Amount)" />
+				</div>
+				<div class="mb-3">
+					<label class="form-label" for="credit-purchase-date">Date</label>
+					<InputDate id="credit-purchase-date" class="form-control" @bind-Value="_purchaseInput.Date" />
+					<ValidationMessage For="@(() => _purchaseInput.Date)" />
+				</div>
+				<div class="credit-payment-actions">
+					<button class="btn btn-outline-secondary" type="button" @onclick="ClosePurchase">Cancel</button>
+					<button class="btn btn-primary" type="submit">Save purchase</button>
+				</div>
+			</EditForm>
+		</section>
+	</div>
+}
+
+@if (_paymentFacility is not null)
+{
+	<div class="credit-payment-backdrop" @onclick="ClosePayment">
+		<section class="credit-payment-dialog" role="dialog" aria-modal="true" aria-labelledby="credit-payment-title" @onclick:stopPropagation="true">
+			<header class="credit-payment-dialog-heading">
+				<div>
+					<p class="credit-eyebrow">@_paymentFacility.Account.Name</p>
+					<h2 id="credit-payment-title">Pay credit balance</h2>
+				</div>
+				<button class="credit-payment-close" type="button" aria-label="Close" @onclick="ClosePayment">×</button>
+			</header>
+			<p>Outstanding balance: <strong>@Currency(_paymentFacility.Outstanding)</strong></p>
+			<p>Payment is taken only from the debit balance of this same account (@Currency(_paymentDebitBalance) available). Another account cannot be used.</p>
+			@if (_paymentDebitBalance <= 0)
+			{
+				<p class="empty-list">This account has no debit funds available to make the payment.</p>
+			}
+			else
+			{
+				<EditForm Model="_paymentInput" OnValidSubmit="SavePaymentAsync">
+					<DataAnnotationsValidator />
+					<div class="mb-3">
+						<label class="form-label" for="credit-payment-amount">Payment amount (PHP)</label>
+						<InputNumber id="credit-payment-amount" class="form-control" @bind-Value="_paymentInput.Amount" step="0.01" />
+						<ValidationMessage For="@(() => _paymentInput.Amount)" />
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="credit-payment-date">Payment date</label>
+						<InputDate id="credit-payment-date" class="form-control" @bind-Value="_paymentInput.Date" />
+						<ValidationMessage For="@(() => _paymentInput.Date)" />
+					</div>
+					<div class="credit-payment-actions">
+						<button class="btn btn-outline-secondary" type="button" @onclick="ClosePayment">Cancel</button>
+						<button class="btn btn-primary" type="submit">Record payment</button>
+					</div>
+				</EditForm>
+			}
+		</section>
+	</div>
+}
+
+<ToastNotification Message="@_notification" Version="_notificationVersion" />
+
+@code {
+	private static readonly CultureInfo PhilippineCulture = CultureInfo.GetCultureInfo("en-PH");
+	private List<CreditFacilityRow> _facilities = [];
+	private List<PendingChargeRow> _pendingCharges = [];
+	private List<CreditTransaction> _activity = [];
+	private CreditFacilityRow? _paymentFacility;
+	private CreditFacilityRow? _purchaseFacility;
+	private decimal _paymentDebitBalance;
+	private PaymentInput _paymentInput = new();
+	private PurchaseInput _purchaseInput = new();
+	private string? _error;
+	private int _notificationVersion;
+	private string? _notification;
+
+	protected override async Task OnInitializedAsync() => await LoadAsync();
+
+	private async Task LoadAsync()
+	{
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var accounts = await db.BankAccounts.AsNoTracking().Where(account => account.CreditLimit != null).OrderBy(account => account.Name).ToListAsync();
+		var transactions = await db.CreditTransactions
+			.Include(transaction => transaction.BankAccount)
+			.Include(transaction => transaction.PaidFromAccount)
+			.AsNoTracking()
+			.OrderByDescending(transaction => transaction.TransactionDate)
+			.ThenByDescending(transaction => transaction.Id)
+			.ToListAsync();
+		_facilities = accounts.Select(account =>
+		{
+			var accountTransactions = transactions.Where(transaction => transaction.BankAccountId == account.Id);
+			var outstanding = accountTransactions.Sum(transaction => transaction.Type == CreditTransactionType.Charge ? transaction.Amount : -transaction.Amount);
+			return new CreditFacilityRow(account, account.CreditLimit!.Value, outstanding);
+		}).ToList();
+		_pendingCharges = [];
+		foreach (var accountTransactions in transactions.GroupBy(transaction => transaction.BankAccountId))
+		{
+			var accountActivity = accountTransactions.ToList();
+			var unassignedPayments = accountActivity
+				.Where(transaction => transaction.Type == CreditTransactionType.Payment && transaction.ChargeTransactionId is null)
+				.Sum(transaction => transaction.Amount);
+			foreach (var charge in accountActivity
+				.Where(transaction => transaction.Type == CreditTransactionType.Charge)
+				.OrderBy(transaction => transaction.TransactionDate)
+				.ThenBy(transaction => transaction.Id))
+			{
+				var linkedPayments = accountActivity
+					.Where(transaction => transaction.Type == CreditTransactionType.Payment && transaction.ChargeTransactionId == charge.Id)
+					.Sum(transaction => transaction.Amount);
+				var remaining = Math.Max(0, charge.Amount - linkedPayments);
+				var appliedUnassignedPayment = Math.Min(unassignedPayments, remaining);
+				unassignedPayments -= appliedUnassignedPayment;
+				remaining -= appliedUnassignedPayment;
+				if (remaining > 0)
+				{
+					_pendingCharges.Add(new PendingChargeRow(charge, remaining));
+				}
+			}
+		}
+		_activity = transactions.Take(50).ToList();
+	}
+
+	private async Task OpenPayment(CreditFacilityRow facility)
+	{
+		_paymentFacility = facility;
+		_paymentInput = new PaymentInput { Amount = facility.Outstanding };
+		_error = null;
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var accountTransactions = await db.BankTransactions.AsNoTracking().ToListAsync();
+		_paymentDebitBalance = BankLedger.Balance(facility.Account, accountTransactions);
+	}
+
+	private void ClosePayment() => _paymentFacility = null;
+
+	private void OpenPurchase(CreditFacilityRow facility)
+	{
+		_purchaseFacility = facility;
+		_purchaseInput = new PurchaseInput();
+		_error = null;
+	}
+
+	private void ClosePurchase() => _purchaseFacility = null;
+
+	private async Task SavePurchaseAsync()
+	{
+		if (_purchaseFacility is null || string.IsNullOrWhiteSpace(_purchaseInput.Description) || !_purchaseInput.Date.HasValue || !ValidAmount(_purchaseInput.Amount))
+		{
+			_error = "Enter a description, valid amount, and date.";
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var account = await db.BankAccounts.AsNoTracking().SingleOrDefaultAsync(item => item.Id == _purchaseFacility.Account.Id && item.CreditLimit != null);
+		if (account?.CreditLimit is not decimal creditLimit)
+		{
+			_error = "This credit facility is no longer available.";
+			await LoadAsync();
+			return;
+		}
+
+		var accountTransactions = await db.CreditTransactions.AsNoTracking().Where(item => item.BankAccountId == account.Id).ToListAsync();
+		var outstanding = accountTransactions.Sum(item => item.Type == CreditTransactionType.Charge ? item.Amount : -item.Amount);
+		var available = creditLimit - outstanding;
+		if (_purchaseInput.Amount > available)
+		{
+			_error = $"This purchase exceeds available credit ({Currency(Math.Max(0, available))}).";
+			return;
+		}
+
+		db.CreditTransactions.Add(new CreditTransaction
+		{
+			BankAccountId = account.Id,
+			Type = CreditTransactionType.Charge,
+			Amount = _purchaseInput.Amount,
+			TransactionDate = _purchaseInput.Date.Value,
+			Description = _purchaseInput.Description.Trim()
+		});
+		await db.SaveChangesAsync();
+		_purchaseFacility = null;
+		_error = null;
+		_notification = "Credit purchase recorded.";
+		_notificationVersion++;
+		await LoadAsync();
+	}
+
+	private async Task SavePaymentAsync()
+	{
+		if (_paymentFacility is null || !_paymentInput.Date.HasValue || !ValidAmount(_paymentInput.Amount))
+		{
+			_error = "Enter a valid payment amount and date.";
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var creditAccount = await db.BankAccounts.AsNoTracking().SingleOrDefaultAsync(account => account.Id == _paymentFacility.Account.Id && account.CreditLimit != null);
+		if (creditAccount is null)
+		{
+			_error = "This credit facility is no longer available. Refresh and try again.";
+			await LoadAsync();
+			return;
+		}
+		var sourceAccount = creditAccount;
+
+		var creditTransactions = await db.CreditTransactions.AsNoTracking().Where(transaction => transaction.BankAccountId == creditAccount.Id).ToListAsync();
+		var outstanding = creditTransactions.Sum(transaction => transaction.Type == CreditTransactionType.Charge ? transaction.Amount : -transaction.Amount);
+		if (_paymentInput.Amount > outstanding)
+		{
+			_error = $"Payment cannot exceed the pending balance of {Currency(outstanding)}.";
+			return;
+		}
+
+		var debitTransactions = await db.BankTransactions.AsNoTracking().ToListAsync();
+		var available = BankLedger.Balance(sourceAccount, debitTransactions);
+		if (_paymentInput.Amount > available)
+		{
+			_error = $"Insufficient debit funds on {sourceAccount.Name}. Available: {Currency(available)}.";
+			_paymentDebitBalance = available;
+			return;
+		}
+
+		db.CreditTransactions.Add(new CreditTransaction
+		{
+			BankAccountId = creditAccount.Id,
+			Type = CreditTransactionType.Payment,
+			PaidFromAccountId = creditAccount.Id,
+			Amount = _paymentInput.Amount,
+			TransactionDate = _paymentInput.Date.Value,
+			Description = $"Payment from {creditAccount.Name}"
+		});
+		db.BankTransactions.Add(new BankTransaction
+		{
+			Type = BankTransactionType.Withdrawal,
+			FromAccountId = creditAccount.Id,
+			Amount = _paymentInput.Amount,
+			TransactionDate = _paymentInput.Date.Value,
+			Description = $"Credit payment: {creditAccount.Name}"
+		});
+		await db.SaveChangesAsync();
+		_paymentFacility = null;
+		_notification = $"Payment of {Currency(_paymentInput.Amount)} recorded.";
+		_notificationVersion++;
+		_error = null;
+		await LoadAsync();
+	}
+
+	private static bool ValidAmount(decimal amount) => amount > 0 && amount <= 999999999999.99m && amount == decimal.Round(amount, 2);
+	private static string Currency(decimal amount) => amount.ToString("C2", PhilippineCulture);
+
+	private sealed record CreditFacilityRow(BankAccount Account, decimal Limit, decimal Outstanding);
+	private sealed record PendingChargeRow(CreditTransaction Transaction, decimal Remaining);
+
+	private sealed class PurchaseInput
+	{
+		[Required, StringLength(200)]
+		public string Description { get; set; } = string.Empty;
+
+		[Range(typeof(decimal), "0.01", "999999999999.99")]
+		public decimal Amount { get; set; }
+
+		[Required]
+		public DateOnly? Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+	}
+
+	private sealed class PaymentInput
+	{
+		[Range(typeof(decimal), "0.01", "999999999999.99")]
+		public decimal Amount { get; set; }
+
+		[Required]
+		public DateOnly? Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+	}
+}

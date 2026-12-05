@@ -1,0 +1,63 @@
+@implements IDisposable
+
+@if (!string.IsNullOrWhiteSpace(_visibleMessage))
+{
+	<div class="toast-notification" role="status">@_visibleMessage</div>
+}
+
+@code {
+	[Parameter]
+	public string? Message { get; set; }
+
+	[Parameter]
+	public int Version { get; set; }
+
+	private CancellationTokenSource? _dismissTokenSource;
+	private string? _visibleMessage;
+	private int _lastVersion = -1;
+
+	protected override void OnParametersSet()
+	{
+		if (Version == _lastVersion)
+		{
+			return;
+		}
+
+		_lastVersion = Version;
+		_dismissTokenSource?.Cancel();
+		_dismissTokenSource?.Dispose();
+		_visibleMessage = Message;
+		if (string.IsNullOrWhiteSpace(Message))
+		{
+			return;
+		}
+
+		_dismissTokenSource = new CancellationTokenSource();
+		_ = DismissAsync(Message, _dismissTokenSource.Token);
+	}
+
+	private async Task DismissAsync(string message, CancellationToken cancellationToken)
+	{
+		try
+		{
+			await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+			await InvokeAsync(() =>
+			{
+				if (_visibleMessage == message)
+				{
+					_visibleMessage = null;
+					StateHasChanged();
+				}
+			});
+		}
+		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+		{
+		}
+	}
+
+	public void Dispose()
+	{
+		_dismissTokenSource?.Cancel();
+		_dismissTokenSource?.Dispose();
+	}
+}

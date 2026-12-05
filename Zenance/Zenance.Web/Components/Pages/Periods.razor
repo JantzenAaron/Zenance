@@ -1,0 +1,157 @@
+@page "/periods"
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Zenance.Web.Data
+@inject IDbContextFactory<ZenanceIdentityDbContext> DbContextFactory
+
+<PageTitle>Pay periods | Zenance</PageTitle>
+
+<h1>Pay periods</h1>
+<p class="page-intro">Organize your budget into first-half and second-half pay periods.</p>
+
+<div class="periods-layout">
+	<section class="finance-card create-card">
+		<h2>Create a pay period</h2>
+		<EditForm Model="_newPeriod" OnValidSubmit="CreatePeriodAsync">
+			<DataAnnotationsValidator />
+			<ValidationSummary />
+			@if (!string.IsNullOrWhiteSpace(_message))
+			{
+				<div class="alert alert-warning" role="alert">@_message</div>
+			}
+			<div class="mb-3">
+				<label class="form-label" for="period-year">Year</label>
+				<InputNumber id="period-year" class="form-control" @bind-Value="_newPeriod.Year" />
+				<ValidationMessage For="@(() => _newPeriod.Year)" />
+			</div>
+			<div class="mb-3">
+				<label class="form-label" for="period-month">Month</label>
+				<InputSelect id="period-month" class="form-select" @bind-Value="_newPeriod.Month">
+					@for (var month = 1; month <= 12; month++)
+					{
+						<option value="@month">@MonthName(month)</option>
+					}
+				</InputSelect>
+				<ValidationMessage For="@(() => _newPeriod.Month)" />
+			</div>
+			<div class="mb-3">
+				<label class="form-label" for="period-half">Pay period</label>
+				<InputSelect id="period-half" class="form-select" @bind-Value="_newPeriod.Half">
+					<option value="@PayPeriodHalf.First">First Half (1–15)</option>
+					<option value="@PayPeriodHalf.Second">Second Half (16–end)</option>
+				</InputSelect>
+			</div>
+			<div class="mb-3">
+				<label class="form-label" for="period-earnings">Earnings</label>
+				<InputNumber id="period-earnings" class="form-control" @bind-Value="_newPeriod.Earnings" step="0.01" />
+				<ValidationMessage For="@(() => _newPeriod.Earnings)" />
+			</div>
+			<button type="submit" class="btn btn-primary">Create period</button>
+		</EditForm>
+	</section>
+
+	<section class="finance-card list-card">
+		<h2>Your pay periods</h2>
+		@if (_periods.Count == 0)
+		{
+			<p class="empty-list">No pay periods yet. Create one to begin.</p>
+		}
+		else
+		{
+			<div class="table-responsive">
+				<table class="table align-middle">
+					<thead>
+						<tr><th>Period</th><th>Date range</th><th class="text-end">Earnings</th><th class="text-end">Deductions</th><th></th></tr>
+					</thead>
+					<tbody>
+						@foreach (var period in _periods)
+						{
+							<tr>
+								<td><a href="/periods/@period.Id">@period.Name</a></td>
+								<td>@period.StartDate.ToString("MMM d") – @period.EndDate.ToString("MMM d, yyyy")</td>
+								<td class="text-end">@Currency(period.Earnings)</td>
+								<td class="text-end">@Currency(period.Deductions)</td>
+								<td><a class="btn btn-sm btn-outline-primary" href="/periods/@period.Id">Open</a></td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</section>
+</div>
+
+@code {
+	private static readonly CultureInfo PhilippineCulture = CultureInfo.GetCultureInfo("en-PH");
+	private readonly NewPeriodInput _newPeriod = new();
+	private List<PayPeriod> _periods = [];
+	private string? _message;
+
+	protected override async Task OnInitializedAsync()
+	{
+		var today = DateTime.Today;
+		_newPeriod.Year = today.Year;
+		_newPeriod.Month = today.Month;
+		await LoadPeriodsAsync();
+	}
+
+	private async Task CreatePeriodAsync()
+	{
+		if (_newPeriod.Earnings != decimal.Round(_newPeriod.Earnings, 2))
+		{
+			_message = "Enter earnings with no more than two decimal places.";
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var exists = await db.PayPeriods.AnyAsync(period =>
+			period.Year == _newPeriod.Year && period.Month == _newPeriod.Month && period.Half == _newPeriod.Half);
+		if (exists)
+		{
+			_message = "That pay period already exists. Open it from the list instead.";
+			return;
+		}
+
+		var period = new PayPeriod
+		{
+			Year = _newPeriod.Year,
+			Month = _newPeriod.Month,
+			Half = _newPeriod.Half,
+			Earnings = _newPeriod.Earnings
+		};
+		db.PayPeriods.Add(period);
+		await db.SaveChangesAsync();
+		_message = null;
+		await LoadPeriodsAsync();
+	}
+
+	private async Task LoadPeriodsAsync()
+	{
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		_periods = await db.PayPeriods
+			.Include(period => period.Expenses)
+			.OrderByDescending(period => period.Year)
+			.ThenByDescending(period => period.Month)
+			.ThenByDescending(period => period.Half)
+			.ToListAsync();
+	}
+
+	private static string MonthName(int month) => CultureInfo.GetCultureInfo("en-PH").DateTimeFormat.GetMonthName(month);
+
+	private static string Currency(decimal amount) => amount.ToString("C2", PhilippineCulture);
+
+	private sealed class NewPeriodInput
+	{
+		[Range(2000, 9999)]
+		public int Year { get; set; }
+
+		[Range(1, 12)]
+		public int Month { get; set; }
+
+		public PayPeriodHalf Half { get; set; } = PayPeriodHalf.First;
+
+		[Range(typeof(decimal), "0", "999999999999.99")]
+		public decimal Earnings { get; set; }
+	}
+}

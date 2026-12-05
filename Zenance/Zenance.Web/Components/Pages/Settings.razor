@@ -1,0 +1,129 @@
+@page "/settings"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<IdentityUser> UserManager
+@inject SignInManager<IdentityUser> SignInManager
+
+<PageTitle>Settings | Zenance</PageTitle>
+
+<h1>Settings</h1>
+<p class="page-intro">Manage your Zenance account and device access.</p>
+
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+	<div class="alert @_messageClass" role="status">@_message</div>
+}
+
+<div class="settings-layout">
+	<section class="finance-card settings-card">
+		<h2>Change password</h2>
+		<p>Use at least 12 characters. If you cannot sign in, use the forgot-password link on the sign-in page (requires SMTP email configuration).</p>
+		<EditForm Model="_passwordInput" OnValidSubmit="ChangePasswordAsync">
+			<DataAnnotationsValidator />
+			<ValidationSummary />
+			<div class="mb-3">
+				<label class="form-label" for="current-password">Current password</label>
+				<InputText id="current-password" type="password" class="form-control" @bind-Value="_passwordInput.CurrentPassword" autocomplete="current-password" />
+				<ValidationMessage For="@(() => _passwordInput.CurrentPassword)" />
+			</div>
+			<div class="mb-3">
+				<label class="form-label" for="new-password">New password</label>
+				<InputText id="new-password" type="password" class="form-control" @bind-Value="_passwordInput.NewPassword" autocomplete="new-password" />
+				<ValidationMessage For="@(() => _passwordInput.NewPassword)" />
+			</div>
+			<div class="mb-3">
+				<label class="form-label" for="confirm-password">Confirm new password</label>
+				<InputText id="confirm-password" type="password" class="form-control" @bind-Value="_passwordInput.ConfirmPassword" autocomplete="new-password" />
+				<ValidationMessage For="@(() => _passwordInput.ConfirmPassword)" />
+			</div>
+			<button type="submit" class="btn btn-primary">Change password</button>
+		</EditForm>
+	</section>
+
+	<section class="finance-card settings-card">
+		<h2>Security</h2>
+		<p>Manage authenticator app verification and recovery codes.</p>
+		<a class="btn btn-outline-primary" href="/Account/TwoFactor">Authenticator settings</a>
+
+		<hr />
+
+		<h2>Install Zenance</h2>
+		<p>In a supported mobile browser, use the browser menu and choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.</p>
+
+		<hr />
+
+		<h2>Phone access</h2>
+		<p>For a phone on the same Tailscale tailnet:</p>
+		<ol>
+			<li>Install and sign in to Tailscale on your PC and phone.</li>
+			<li>Run Zenance with the HTTPS profile while it listens on <code>0.0.0.0:7216</code>.</li>
+			<li>Open <code>https://&lt;PC-Tailscale-IP&gt;:7216</code> on the phone.</li>
+			<li>If the browser rejects a local certificate, trust/deploy a Tailscale HTTPS certificate or use <code>tailscale serve --bg https://127.0.0.1:7216</code> from a terminal with Tailscale HTTPS enabled.</li>
+		</ol>
+	</section>
+</div>
+
+@code {
+	[CascadingParameter]
+	private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+	private readonly PasswordInput _passwordInput = new();
+	private string? _message;
+	private string _messageClass = "alert-info";
+
+	private async Task ChangePasswordAsync()
+	{
+		if (AuthenticationStateTask is null)
+		{
+			_message = "Sign in again before changing your password.";
+			_messageClass = "alert-danger";
+			return;
+		}
+
+		var authenticationState = await AuthenticationStateTask;
+		var user = await UserManager.GetUserAsync(authenticationState.User);
+		if (user is null)
+		{
+			_message = "The signed-in account could not be found.";
+			_messageClass = "alert-danger";
+			return;
+		}
+
+		var result = await UserManager.ChangePasswordAsync(
+			user,
+			_passwordInput.CurrentPassword,
+			_passwordInput.NewPassword);
+
+		if (!result.Succeeded)
+		{
+			_message = string.Join(" ", result.Errors.Select(error => error.Description));
+			_messageClass = "alert-danger";
+			return;
+		}
+
+		await SignInManager.RefreshSignInAsync(user);
+		_passwordInput.CurrentPassword = string.Empty;
+		_passwordInput.NewPassword = string.Empty;
+		_passwordInput.ConfirmPassword = string.Empty;
+		_message = "Password changed successfully.";
+		_messageClass = "alert-success";
+	}
+
+	private sealed class PasswordInput
+	{
+		[Required]
+		[DataType(DataType.Password)]
+		public string CurrentPassword { get; set; } = string.Empty;
+
+		[Required]
+		[StringLength(100, MinimumLength = 12)]
+		[DataType(DataType.Password)]
+		public string NewPassword { get; set; } = string.Empty;
+
+		[Required]
+		[Compare(nameof(NewPassword), ErrorMessage = "The new password and confirmation password do not match.")]
+		[DataType(DataType.Password)]
+		public string ConfirmPassword { get; set; } = string.Empty;
+	}
+}

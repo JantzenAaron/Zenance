@@ -1,0 +1,43 @@
+@page
+@model Zenance.Web.Pages.Account.LoginModel
+@{
+	Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Sign in - Zenance</title>
+	<link rel="stylesheet" href="/_content/Zenance.Shared/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body>
+	<main class="container py-5" style="max-width: 32rem">
+		<h1 class="mb-4">Sign in to Zenance</h1>
+		<form method="post">
+			<input type="hidden" asp-for="ReturnUrl" />
+			<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+			<div class="mb-3">
+				<label asp-for="Input.Email" class="form-label">Email</label>
+				<input asp-for="Input.Email" class="form-control" autocomplete="username" />
+				<span asp-validation-for="Input.Email" class="text-danger"></span>
+			</div>
+			<div class="mb-3">
+				<label asp-for="Input.Password" class="form-label">Password</label>
+				<input asp-for="Input.Password" class="form-control" autocomplete="current-password" />
+				<span asp-validation-for="Input.Password" class="text-danger"></span>
+			</div>
+			<div class="form-check mb-3">
+				<input asp-for="Input.RememberMe" class="form-check-input" />
+				<label asp-for="Input.RememberMe" class="form-check-label">Remember me</label>
+			</div>
+			<button type="submit" class="btn btn-primary">Sign in</button>
+			<a class="btn btn-link" href="/Account/ForgotPassword">Forgot password?</a>
+			@if (!Model.HasAccount)
+			{
+				<a class="btn btn-link" href="/Account/Register">Create the first account</a>
+			}
+		</form>
+	</main>
+</body>
+</html>

@@ -1,0 +1,156 @@
+@page "/accounts"
+@using System.ComponentModel.DataAnnotations
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Zenance.Web.Data
+@using Zenance.Web.Components
+@inject IDbContextFactory<ZenanceIdentityDbContext> DbContextFactory
+
+<PageTitle>Bank accounts | Zenance</PageTitle>
+
+<div class="accounts-heading">
+	<div>
+		<p class="accounts-eyebrow">YOUR MONEY</p>
+		<h1>Bank accounts</h1>
+		<p class="page-intro">Swipe through your accounts. Tap a card to view its activity.</p>
+	</div>
+	@if (_accounts.Count > 0)
+	{
+		<details class="add-account-menu">
+			<summary><span aria-hidden="true">＋</span> Add account</summary>
+			<div class="add-account-popover">
+				<h2>Add an account</h2>
+				<p>Enter a bank name and your current starting balance.</p>
+				<EditForm Model="_newAccount" OnValidSubmit="CreateAccountAsync">
+					<DataAnnotationsValidator />
+					<div class="mb-3">
+						<label class="form-label" for="account-name">Bank or account name</label>
+						<InputText id="account-name" class="form-control" @bind-Value="_newAccount.Name" maxlength="100" placeholder="e.g. BPI Savings" />
+						<ValidationMessage For="@(() => _newAccount.Name)" />
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="account-balance">Starting balance</label>
+						<InputNumber id="account-balance" class="form-control" @bind-Value="_newAccount.OpeningBalance" step="0.01" />
+						<ValidationMessage For="@(() => _newAccount.OpeningBalance)" />
+					</div>
+					<button type="submit" class="btn btn-primary">Add account</button>
+				</EditForm>
+			</div>
+		</details>
+	}
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+	<div class="alert alert-info" role="status">@_message</div>
+}
+
+@if (_accounts.Count == 0)
+{
+	<section class="empty-accounts">
+		<span class="empty-card-icon" aria-hidden="true">▤</span>
+		<h2>Your wallet is ready</h2>
+		<p>Add your first account to see its card and track your current money.</p>
+		<details class="add-account-menu empty-add-account">
+			<summary><span aria-hidden="true">＋</span> Add your first account</summary>
+			<div class="add-account-popover">
+				<h2>Add an account</h2>
+				<EditForm Model="_newAccount" OnValidSubmit="CreateAccountAsync">
+					<DataAnnotationsValidator />
+					<div class="mb-3"><label class="form-label" for="empty-account-name">Bank or account name</label><InputText id="empty-account-name" class="form-control" @bind-Value="_newAccount.Name" maxlength="100" placeholder="e.g. BPI Savings" /><ValidationMessage For="@(() => _newAccount.Name)" /></div>
+					<div class="mb-3"><label class="form-label" for="empty-account-balance">Starting balance</label><InputNumber id="empty-account-balance" class="form-control" @bind-Value="_newAccount.OpeningBalance" step="0.01" /><ValidationMessage For="@(() => _newAccount.OpeningBalance)" /></div>
+					<button type="submit" class="btn btn-primary">Add account</button>
+				</EditForm>
+			</div>
+		</details>
+	</section>
+}
+else
+{
+	<section class="wallet-overview">
+		<div class="wallet-total">
+			<span class="total-icon" aria-hidden="true">₱</span>
+			<div><span class="total-label">Total across @_accounts.Count account(s)</span><strong>@Currency(_accounts.Sum(account => account.Balance))</strong></div>
+		</div>
+		<div class="carousel-hint"><span>DRAG TO EXPLORE</span><span aria-hidden="true">⟵ ⟶</span></div>
+		<div class="account-carousel" role="list" aria-label="Bank accounts. Swipe or scroll horizontally to explore.">
+			@foreach (var account in _accounts)
+			{
+				<a class="bank-card @account.CardClass" href="/accounts/@account.Id" role="listitem" aria-label="Open @account.Name, balance @CardCurrency(account.Balance)">
+					<span class="card-glow"></span>
+					<span class="card-topline"><strong>@account.Name</strong><span class="card-symbol" aria-hidden="true">◉</span></span>
+					<span class="card-chip" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+					<span class="card-balance-label">AVAILABLE BALANCE</span>
+					<strong class="card-balance">@CardCurrency(account.Balance)</strong>
+					<span class="card-footline"><span>ZENANCE PERSONAL</span><span>VIEW ACCOUNT ↗</span></span>
+				</a>
+			}
+		</div>
+	</section>
+}
+
+@code {
+	private static readonly CultureInfo PhilippineCulture = CultureInfo.GetCultureInfo("en-PH");
+	private readonly NewAccountInput _newAccount = new();
+	private List<AccountRow> _accounts = [];
+	private string? _message;
+
+	protected override async Task OnInitializedAsync() => await LoadAccountsAsync();
+
+	private async Task CreateAccountAsync()
+	{
+		if (_newAccount.OpeningBalance != decimal.Round(_newAccount.OpeningBalance, 2))
+		{
+			_message = "Enter a starting balance with no more than two decimal places.";
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		db.BankAccounts.Add(new BankAccount
+		{
+			Name = _newAccount.Name.Trim(),
+			OpeningBalance = _newAccount.OpeningBalance
+		});
+		await db.SaveChangesAsync();
+
+		_newAccount.Name = string.Empty;
+		_newAccount.OpeningBalance = 0;
+		_message = "Account added.";
+		await LoadAccountsAsync();
+	}
+
+	private async Task LoadAccountsAsync()
+	{
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var accounts = await db.BankAccounts.AsNoTracking().OrderBy(account => account.Name).ToListAsync();
+		var transactions = await db.BankTransactions.AsNoTracking().ToListAsync();
+		_accounts = accounts.Select(account => new AccountRow
+		{
+			Id = account.Id,
+			Name = account.Name,
+			Balance = BankLedger.Balance(account, transactions),
+			CardClass = BankCardPalette.ClassFor(account.Name)
+		}).ToList();
+	}
+
+	private static string Currency(decimal amount) => amount.ToString("C2", PhilippineCulture);
+	private static string CardCurrency(decimal amount) => Currency(amount).Replace("₱", "₱\u202F", StringComparison.Ordinal);
+
+	private sealed class AccountRow
+	{
+		public int Id { get; init; }
+		public string Name { get; init; } = string.Empty;
+		public decimal Balance { get; init; }
+		public string CardClass { get; init; } = "bank-default";
+	}
+
+	private sealed class NewAccountInput
+	{
+		[Required]
+		[StringLength(100)]
+		public string Name { get; set; } = string.Empty;
+
+		[Range(typeof(decimal), "0", "999999999999.99")]
+		public decimal OpeningBalance { get; set; }
+	}
+}
