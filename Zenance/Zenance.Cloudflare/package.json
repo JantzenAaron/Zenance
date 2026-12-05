@@ -1,0 +1,21 @@
+{
+  "name": "zenance-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "dev": "wrangler pages dev ../Zenance.Client/bin/cloudflare-publish/wwwroot --port 8788",
+    "db:local": "wrangler d1 migrations apply zenance --local",
+    "db:backup": "node scripts/backup-sqlite.mjs",
+    "db:export:check": "node scripts/prepare-d1-import.mjs --dry-run",
+    "db:export:prepare": "node scripts/prepare-d1-import.mjs --prepare"
+  },
+  "dependencies": {
+    "jose": "^6.0.11"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^5.8.3",
+    "wrangler": "^4.10.0"
+  }
+}

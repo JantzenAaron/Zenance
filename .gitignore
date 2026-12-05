@@ -4,6 +4,8 @@
 **/obj/
 **/*.user
 **/*.suo
+**/node_modules/
+**/.wrangler/
 
 # SQLite databases and database sidecars/backups
 **/*.db
@@ -14,10 +16,14 @@
 **/*.sqlite3-*
 **/*.bak
 **/*.backup
+**/backups/
 
 # Local secrets and credentials
 .env
 .env.*
+**/.dev.vars
+**/.dev.vars.*
+!**/.dev.vars.example
 **/secrets*.json
 **/appsettings.*.local.json
 **/*.pem

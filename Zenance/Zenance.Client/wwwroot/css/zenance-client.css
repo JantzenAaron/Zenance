@@ -1,0 +1,24 @@
+#blazor-error-ui {
+    bottom: 1rem;
+    left: 1rem;
+    width: calc(100% - 2rem);
+    border-radius: .75rem;
+}
+
+@media (max-width: 640px) {
+    .web-page {
+        padding: 0 .75rem;
+    }
+
+    .web-header {
+        gap: .75rem;
+    }
+
+    .header-context {
+        font-size: .75rem;
+    }
+
+    .balance-amount {
+        font-size: clamp(1.7rem, 9vw, 2.5rem);
+    }
+}

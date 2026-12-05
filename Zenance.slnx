@@ -1,5 +1,8 @@
 <Solution>
+  <Project Path="Zenance/Zenance.Client/Zenance.Client.csproj" />
   <Project Path="Zenance/Zenance.Shared/Zenance.Shared.csproj" />
   <Project Path="Zenance/Zenance.Web/Zenance.Web.csproj" />
-  <Project Path="Zenance/Zenance/Zenance.csproj" />
+  <Project Path="Zenance/Zenance/Zenance.csproj">
+    <Deploy Solution="Debug|*" />
+  </Project>
 </Solution>

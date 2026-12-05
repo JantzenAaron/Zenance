@@ -1,0 +1,9 @@
+name = "zenance"
+compatibility_date = "2026-03-01"
+pages_build_output_dir = "../Zenance.Client/bin/cloudflare-publish/wwwroot"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "zenance"
+database_id = "cf69b723-d1f2-4a9a-8360-8684e17c45bd"
+migrations_dir = "migrations"
