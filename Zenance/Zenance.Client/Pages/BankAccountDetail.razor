@@ -1,122 +1,601 @@
 @page "/accounts/{AccountId:int}"
 @using System.Globalization
+@using System.Text.Json
+@using Zenance.Shared
 @inject FinanceApiClient Api
 
 <PageTitle>@(_account?.Name ?? "Account") | Zenance</PageTitle>
 
-<p class="back-link"><a href="/accounts">← Bank accounts</a></p>
-@if (_error is not null) { <div class="notice notice-error" role="alert">@_error <button class="btn btn-sm btn-outline-danger ms-2" @onclick="OnParametersSetAsync">Try again</button></div> }
-@if (_account is null)
+@if (_error is not null && _account is null)
 {
-	<section class="dashboard-panel"><h1>Account not found</h1><p class="empty-state-inline">This account may have been removed or is unavailable.</p></section>
+	<div class="notice notice-error" role="alert">@_error <button class="btn btn-sm btn-outline-danger ms-2" @onclick="LoadAsync">Try again</button></div>
+}
+else if (!_loaded)
+{
+	<p class="empty-state-inline">Loading account…</p>
+}
+else if (_account is null)
+{
+	<section class="dashboard-panel"><h1>Account not found</h1><p class="empty-state-inline">This account may have been removed or is unavailable.</p><p><a href="/accounts">Return to bank accounts</a></p></section>
 }
 else
 {
-	<div class="page-title-row"><div><p class="eyebrow">ACCOUNT ACTIVITY</p><h1>@_account.Name</h1><p class="page-intro">Current balance · @Currency(_account.BalanceCents)</p></div></div>
-	<div class="inline-actions account-detail-actions"><a class="btn btn-primary" href="/transactions?accountId=@AccountId">Add transaction</a><a class="btn btn-outline-secondary" href="/credits">Credit management</a><button type="button" class="btn btn-outline-secondary" @onclick="OpenCreditLimitEditor">@(_account.CreditLimitCents is null ? "Activate credit" : "Edit credit limit")</button></div>
+	<p class="back-link"><a href="/accounts">← Bank accounts</a></p>
+	<h1 class="account-detail-title">@_account.Name</h1>
+	<h2 class="account-activity-title">Account activity</h2>
+
+	<div class="account-activity-filters-row">
+		<nav class="account-activity-filters" aria-label="Transaction list">
+			<button type="button" class="@(_view == ActivityView.All ? "selected" : "")" @onclick="() => SetView(ActivityView.All)">All activity</button>
+			<button type="button" class="@(_view == ActivityView.Debit ? "selected" : "")" @onclick="() => SetView(ActivityView.Debit)">Debit</button>
+			<button type="button" class="@(_view == ActivityView.Credit ? "selected" : "")" @onclick="() => SetView(ActivityView.Credit)">Credit</button>
+		</nav>
+		@if (!HasCredit)
+		{
+			<button type="button" class="btn btn-primary activate-credit-btn" @onclick="OpenCreditLimit">Activate credit</button>
+		}
+	</div>
+
 	@if (_message is not null) { <div class="notice" role="status">@_message</div> }
-	@if (_showCreditLimitEditor)
+	@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
+
+	<div class="account-card-pair">
+		<article class="bank-card detail-bank-card @BankCardPalette.ClassFor(_account.Name)">
+			<span class="card-glow" aria-hidden="true"></span>
+			<div class="card-topline"><strong>@_account.Name</strong><span>Debit</span></div>
+			<span class="card-chip" aria-hidden="true"></span>
+			<p class="card-balance-label">Available balance</p>
+			<p class="card-balance">@Currency(_account.BalanceCents)</p>
+			<div class="card-footline"><span>Debit account</span><span>PHP</span></div>
+		</article>
+		@if (HasCredit)
+		{
+			<article class="bank-card detail-bank-card @BankCardPalette.ClassFor(_account.Name)">
+				<span class="card-glow" aria-hidden="true"></span>
+				<div class="card-topline"><strong>@_account.Name</strong><span>Credit</span></div>
+				<span class="card-chip" aria-hidden="true"></span>
+				<p class="card-balance-label">Available credit</p>
+				<p class="card-balance">@Currency(AvailableCredit)</p>
+				<div class="card-footline"><span>Limit @Currency(CreditLimit)</span><span>PHP</span></div>
+			</article>
+		}
+	</div>
+
+	@if (HasCredit)
 	{
-		<div class="dialog-backdrop" @onclick="CloseCreditLimitEditor">
-			<section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="account-credit-limit-title" @onclick:stopPropagation="true">
-				<div class="panel-heading"><div><p class="eyebrow">@_account.Name</p><h2 id="account-credit-limit-title">Credit limit</h2></div><button type="button" class="dialog-close" aria-label="Close" @onclick="CloseCreditLimitEditor">×</button></div>
-				@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
-				<form class="form-grid" @onsubmit="SaveCreditLimitAsync" @onsubmit:preventDefault>
-					<label class="check-field"><input type="checkbox" @bind="_hasCreditLimit" /> This account has a credit limit</label>
-					@if (_hasCreditLimit) { <label>Credit limit (PHP)<input class="form-control" type="number" min="0.01" step="0.01" @bind="_creditLimit" required /></label> }
-					<p class="form-help">The limit cannot be lower than the current outstanding credit balance.</p>
-					<div class="inline-actions"><button class="btn btn-primary" type="submit" disabled="@_isSaving">@(_isSaving ? "Saving…" : "Save credit limit")</button><button class="btn btn-outline-secondary" type="button" @onclick="CloseCreditLimitEditor">Cancel</button></div>
-				</form>
-			</section>
-		</div>
+		<section class="dashboard-panel credit-facility-card">
+			<div class="panel-heading">
+				<div><p class="eyebrow">@_account.Name</p><h2>Credit facility</h2></div>
+				<button type="button" class="btn btn-sm btn-outline-secondary" @onclick="OpenCreditLimit">Edit credit limit</button>
+			</div>
+			<div class="credit-metrics">
+				<div><span>Credit limit</span><strong>@Currency(CreditLimit)</strong></div>
+				<div><span>Outstanding</span><strong class="credit-owing">@Currency(Outstanding)</strong></div>
+				<div><span>Available</span><strong>@Currency(AvailableCredit)</strong></div>
+			</div>
+		</section>
 	}
-	<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">DEBIT ACTIVITY</p><h2>Transactions</h2></div></div>
-		@if (_transactions.Count == 0) { <p class="empty-state-inline">No account activity recorded yet.</p> }
+
+	<nav class="transaction-actions" aria-label="Account actions">
+		<button class="transaction-action deposit-action" type="button" @onclick="() => OpenDialog(DialogKind.Deposit)">
+			<span class="action-icon" aria-hidden="true">＋</span>
+			<span><strong>Add money</strong><small>Record a deposit</small></span>
+		</button>
+		<button class="transaction-action withdrawal-action" type="button" @onclick="() => OpenDialog(DialogKind.Withdrawal)">
+			<span class="action-icon" aria-hidden="true">↗</span>
+			<span><strong>Withdraw</strong><small>Record an expense</small></span>
+		</button>
+		<button class="transaction-action transfer-action" type="button" @onclick="() => OpenDialog(DialogKind.Transfer)" disabled="@(OtherAccounts.Count == 0)">
+			<span class="action-icon" aria-hidden="true">↔</span>
+			<span><strong>Transfer</strong><small>@(OtherAccounts.Count == 0 ? "Add another account first" : "Move between accounts")</small></span>
+		</button>
+		@if (HasCredit)
+		{
+			<button class="transaction-action credit-use-action" type="button" @onclick="() => OpenDialog(DialogKind.CreditUse)" disabled="@(AvailableCredit <= 0)">
+				<span class="action-icon" aria-hidden="true">▣</span>
+				<span><strong>Credit use</strong><small>@(AvailableCredit <= 0 ? "No available credit" : "Record a credit purchase")</small></span>
+			</button>
+		}
+	</nav>
+
+	<section class="finance-card history-card">
+		<h2>All activity</h2>
+		@if (ActivityRows.Count == 0)
+		{
+			<p class="empty-list">No account activity recorded yet.</p>
+		}
 		else
 		{
-			<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Quantity</th><th class="text-end">Amount</th></tr></thead><tbody>
-				@foreach (var transaction in _transactions)
-				{
-					var incoming = transaction.Type == "deposit" || (transaction.Type == "transfer" && transaction.ToAccountId == AccountId);
-					<tr><td>@FormatDate(transaction.TransactionDate)</td><td>@(string.IsNullOrWhiteSpace(transaction.Description) ? transaction.Type : transaction.Description)</td><td>@transaction.Type</td><td>@(transaction.Type == "purchase" ? transaction.Quantity : "—")</td><td class="text-end @(incoming ? "amount-positive" : "")">@(incoming ? "+" : "−")@Currency(transaction.AmountCents)</td></tr>
-				}
-			</tbody></table></div>
+			<div class="table-responsive">
+				<table class="table align-middle">
+					<thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Quantity</th><th class="text-end">Change</th><th class="text-end">Balance / owed</th><th></th></tr></thead>
+					<tbody>
+						@foreach (var row in PagedRows)
+						{
+							<tr>
+								<td>@FormatDate(row.Date)</td>
+								<td>@row.Description</td>
+								<td><span class="activity-type @row.TypeClass">@row.Type</span></td>
+								<td>@row.Quantity</td>
+								<td class="text-end @row.AmountClass">@row.Amount</td>
+								<td class="text-end">@row.Balance</td>
+								<td class="text-end">
+									@if (row.Charge is not null)
+									{
+										@if (row.Remaining > 0)
+										{
+											<button class="btn btn-sm btn-outline-primary" type="button" @onclick="() => OpenPayment(row.Charge)">Pay</button>
+										}
+										else
+										{
+											<span class="credit-paid-status">Paid</span>
+										}
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+			@if (PageCount > 1)
+			{
+				<nav class="activity-pagination" aria-label="Activity pages">
+					<button type="button" @onclick="() => SetPage(_page - 1)" disabled="@(_page == 1)">Previous</button>
+					<span>Page @_page of @PageCount</span>
+					<button type="button" @onclick="() => SetPage(_page + 1)" disabled="@(_page == PageCount)">Next</button>
+				</nav>
+			}
 		}
 	</section>
-	@if (_account.CreditLimitCents is not null)
+
+	@if (_dialog != DialogKind.None)
 	{
-		<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">CREDIT ACTIVITY</p><h2>Credit limit · @Currency(_account.CreditLimitCents.Value)</h2></div><a href="/credits">Manage credit</a></div>
-			@if (_creditTransactions.Count == 0) { <p class="empty-state-inline">No credit activity yet.</p> }
-			else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="text-end">Amount</th></tr></thead><tbody>@foreach (var item in _creditTransactions) { <tr><td>@FormatDate(item.TransactionDate)</td><td>@(string.IsNullOrWhiteSpace(item.Description) ? item.Type : item.Description)</td><td>@item.Type</td><td class="text-end">@Currency(item.AmountCents)</td></tr> }</tbody></table></div> }
-		</section>
+		<div class="transaction-dialog-backdrop account-payment-backdrop" @onclick="CloseDialog">
+			<section class="transaction-dialog account-payment-dialog" role="dialog" aria-modal="true" aria-labelledby="account-dialog-title" @onclick:stopPropagation="true">
+				<header class="dialog-header">
+					<div><p class="dialog-eyebrow">@_account.Name</p><h2 id="account-dialog-title">@DialogTitle</h2></div>
+					<button class="dialog-close" type="button" aria-label="Close" @onclick="CloseDialog">×</button>
+				</header>
+
+				@if (_dialogError is not null) { <div class="alert alert-warning" role="alert">@_dialogError</div> }
+
+				@if (_dialog == DialogKind.Payment)
+				{
+					@if (SelectedCharge is not null)
+					{
+						<p class="credit-payment-help">Remaining on this purchase: <strong>@Currency(RemainingForCharge(SelectedCharge.Id))</strong>. Payment comes only from this account's debit balance (@Currency(_account.BalanceCents) available).</p>
+					}
+				}
+				else if (_dialog == DialogKind.CreditUse)
+				{
+					<p class="credit-payment-help">Available credit: <strong>@Currency(AvailableCredit)</strong>. This purchase will be added to this card's credit balance.</p>
+				}
+				else if (_dialog == DialogKind.CreditLimit)
+				{
+					<p class="credit-payment-help">The limit cannot be lower than the current outstanding credit balance (@Currency(Outstanding)).</p>
+				}
+
+				@if (_dialog == DialogKind.Transfer && OtherAccounts.Count == 0)
+				{
+					<p class="empty-list">Add another account before making a transfer.</p>
+					<button class="btn btn-outline-secondary" type="button" @onclick="CloseDialog">Close</button>
+				}
+				else if (_dialog == DialogKind.Payment && OutstandingCharges.Count == 0)
+				{
+					<p class="empty-list">There are no unpaid credit purchases on this account.</p>
+					<button class="btn btn-outline-secondary" type="button" @onclick="CloseDialog">Close</button>
+				}
+				else
+				{
+					<form @onsubmit="SaveDialogAsync" @onsubmit:preventDefault>
+						@if (_dialog == DialogKind.CreditLimit)
+						{
+							@if (HasCredit)
+							{
+								<label class="check-field mb-3"><input type="checkbox" @bind="_hasLimit" /> This account has a credit limit</label>
+							}
+							@if (_hasLimit)
+							{
+								<div class="mb-3">
+									<label class="form-label" for="dlg-limit">Credit limit (PHP)</label>
+									<input id="dlg-limit" class="form-control" type="number" min="0.01" step="0.01" @bind="_creditLimit" />
+								</div>
+							}
+						}
+						else
+						{
+							@if (_dialog == DialogKind.Transfer)
+							{
+								<div class="mb-3">
+									<label class="form-label" for="dlg-to">Transfer to</label>
+									<select id="dlg-to" class="form-select" @bind="_toAccountId">
+										<option value="">Choose an account</option>
+										@foreach (var account in OtherAccounts) { <option value="@account.Id">@account.Name</option> }
+									</select>
+								</div>
+							}
+							@if (_dialog == DialogKind.Payment)
+							{
+								<div class="mb-3">
+									<label class="form-label" for="dlg-charge">Credit purchase</label>
+									<select id="dlg-charge" class="form-select" @bind="_chargeId" @bind:after="OnChargeSelected">
+										@foreach (var charge in OutstandingCharges) { <option value="@charge.Id">@(string.IsNullOrWhiteSpace(charge.Description) ? "Credit purchase" : charge.Description) — @Currency(RemainingForCharge(charge.Id)) remaining</option> }
+									</select>
+								</div>
+							}
+							@if (_dialog == DialogKind.CreditUse)
+							{
+								<div class="mb-3">
+									<label class="form-label" for="dlg-desc">Purchase description</label>
+									<input id="dlg-desc" class="form-control" @bind="_note" maxlength="200" placeholder="Groceries" />
+								</div>
+							}
+							<div class="mb-3">
+								<label class="form-label" for="dlg-amount">Amount (PHP)</label>
+								<input id="dlg-amount" class="form-control" type="number" min="0.01" step="0.01" @bind="_amount" />
+							</div>
+							<div class="mb-3">
+								<label class="form-label" for="dlg-date">Date</label>
+								<input id="dlg-date" class="form-control" type="date" @bind="_date" />
+							</div>
+							@if (_dialog is DialogKind.Deposit or DialogKind.Withdrawal or DialogKind.Transfer)
+							{
+								<div class="mb-3">
+									<label class="form-label" for="dlg-note">Note (optional)</label>
+									<input id="dlg-note" class="form-control" @bind="_note" maxlength="200" />
+								</div>
+							}
+						}
+						<div class="dialog-actions">
+							<button class="btn btn-outline-secondary" type="button" @onclick="CloseDialog">Cancel</button>
+							<button class="btn btn-primary" type="submit" disabled="@_busy">@(_busy ? "Saving…" : SubmitLabel)</button>
+						</div>
+					</form>
+				}
+			</section>
+		</div>
 	}
 }
 
 @code {
+	private const int PageSize = 7;
+	private static readonly CultureInfo PhilippineCulture = CultureInfo.GetCultureInfo("en-PH");
+
 	[Parameter] public int AccountId { get; set; }
+
 	private AccountDto? _account;
+	private List<AccountDto> _accounts = [];
 	private List<TransactionDto> _transactions = [];
 	private List<CreditTransactionDto> _creditTransactions = [];
-	private bool _showCreditLimitEditor;
-	private bool _hasCreditLimit;
-	private bool _isSaving;
-	private decimal _creditLimit;
+	private Dictionary<long, long> _balanceAfter = [];
+	private bool _loaded;
+	private bool _busy;
 	private string? _message;
 	private string? _error;
+	private string? _dialogError;
+	private ActivityView _view = ActivityView.All;
+	private int _page = 1;
 
-	protected override async Task OnParametersSetAsync()
+	private DialogKind _dialog = DialogKind.None;
+	private decimal _amount;
+	private decimal _creditLimit;
+	private bool _hasLimit = true;
+	private DateOnly _date = DateOnly.FromDateTime(DateTime.Today);
+	private string _note = string.Empty;
+	private int? _toAccountId;
+	private long? _chargeId;
+
+	private enum ActivityView { All, Debit, Credit }
+	private enum DialogKind { None, Deposit, Withdrawal, Transfer, CreditUse, Payment, CreditLimit }
+
+	private sealed record ActivityRow(string Date, long SortId, string Description, string Type, string TypeClass, string Quantity, string Amount, string AmountClass, string Balance, CreditTransactionDto? Charge, long Remaining);
+
+	private bool HasCredit => _account?.CreditLimitCents is not null;
+	private long CreditLimit => _account?.CreditLimitCents ?? 0;
+	private long Outstanding => Math.Max(0L, _creditTransactions.Sum(item => item.Type == "charge" ? item.AmountCents : -item.AmountCents));
+	private long AvailableCredit => Math.Max(0L, CreditLimit - Outstanding);
+	private List<AccountDto> OtherAccounts => _accounts.Where(item => item.Id != AccountId).OrderBy(item => item.Name).ToList();
+
+	private List<CreditTransactionDto> OutstandingCharges => _creditTransactions
+		.Where(item => item.Type == "charge" && RemainingForCharge(item.Id) > 0)
+		.OrderBy(item => item.TransactionDate, StringComparer.Ordinal)
+		.ThenBy(item => item.Id)
+		.ToList();
+
+	private CreditTransactionDto? SelectedCharge => _chargeId is long id
+		? _creditTransactions.FirstOrDefault(item => item.Type == "charge" && item.Id == id)
+		: null;
+
+	private string DialogTitle => _dialog switch
+	{
+		DialogKind.Deposit => "Add money",
+		DialogKind.Withdrawal => "Record a withdrawal",
+		DialogKind.Transfer => "Transfer between accounts",
+		DialogKind.CreditUse => "Record credit use",
+		DialogKind.Payment => "Pay this purchase",
+		DialogKind.CreditLimit => HasCredit ? "Edit credit limit" : "Activate credit",
+		_ => "Account transaction"
+	};
+
+	private string SubmitLabel => _dialog switch
+	{
+		DialogKind.Deposit => "Record deposit",
+		DialogKind.Withdrawal => "Record withdrawal",
+		DialogKind.Transfer => "Record transfer",
+		DialogKind.CreditUse => "Save credit purchase",
+		DialogKind.Payment => "Record payment",
+		_ => "Save credit limit"
+	};
+
+	protected override Task OnParametersSetAsync() => LoadAsync();
+
+	private async Task LoadAsync()
 	{
 		_error = null;
-		_account = null;
-		_transactions = [];
-		_creditTransactions = [];
 		try
 		{
 			var accounts = await Api.GetAsync<List<AccountDto>>("api/accounts");
-			_account = accounts.SingleOrDefault(item => item.Id == AccountId);
-			if (_account is null) return;
-			_transactions = await Api.GetAsync<List<TransactionDto>>($"api/transactions?accountId={AccountId}");
-			_creditTransactions = await Api.GetAsync<List<CreditTransactionDto>>($"api/credit-transactions?accountId={AccountId}");
+			var account = accounts.SingleOrDefault(item => item.Id == AccountId);
+			var transactions = new List<TransactionDto>();
+			var credit = new List<CreditTransactionDto>();
+			if (account is not null)
+			{
+				transactions = await Api.GetAsync<List<TransactionDto>>($"api/transactions?accountId={AccountId}");
+				credit = await Api.GetAsync<List<CreditTransactionDto>>($"api/credit-transactions?accountId={AccountId}");
+			}
+			_accounts = accounts;
+			_account = account;
+			_transactions = transactions;
+			_creditTransactions = credit;
+			ComputeBalances();
+			_page = Math.Clamp(_page, 1, PageCount);
 		}
 		catch (FinanceApiException exception) { _error = exception.Message; }
 		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
-		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		catch (JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		finally { _loaded = true; }
 	}
 
-	private void OpenCreditLimitEditor()
+	private long ChangeFor(TransactionDto transaction) => transaction.Type switch
 	{
-		if (_account is null) return;
-		_hasCreditLimit = _account.CreditLimitCents is not null;
-		_creditLimit = (_account.CreditLimitCents ?? 0) / 100m;
-		_error = null;
-		_showCreditLimitEditor = true;
-	}
+		"deposit" => transaction.AmountCents,
+		"transfer" => transaction.ToAccountId == AccountId ? transaction.AmountCents : -transaction.AmountCents,
+		_ => -transaction.AmountCents
+	};
 
-	private void CloseCreditLimitEditor() { _showCreditLimitEditor = false; _error = null; }
-
-	private async Task SaveCreditLimitAsync()
+	// The API only returns the current balance, so work back to the opening balance
+	// and walk forward in date/id order to get a running balance per row.
+	private void ComputeBalances()
 	{
+		_balanceAfter = [];
 		if (_account is null) return;
-		if (_hasCreditLimit && (_creditLimit <= 0 || _creditLimit > 999999999999.99m || _creditLimit != decimal.Round(_creditLimit, 2)))
+		var running = _account.BalanceCents - _transactions.Sum(ChangeFor);
+		foreach (var transaction in _transactions.OrderBy(item => item.TransactionDate, StringComparer.Ordinal).ThenBy(item => item.Id))
 		{
-			_error = "Enter a valid credit limit with no more than two decimal places.";
+			running += ChangeFor(transaction);
+			_balanceAfter[transaction.Id] = running;
+		}
+	}
+
+	private string DebitDescription(TransactionDto transaction)
+	{
+		if (!string.IsNullOrWhiteSpace(transaction.Description)) return transaction.Description;
+		if (transaction.Type == "transfer")
+		{
+			return transaction.ToAccountId == AccountId
+				? $"Transfer from {transaction.FromAccountName}"
+				: $"Transfer to {transaction.ToAccountName}";
+		}
+		if (transaction.Type == "purchase" && !string.IsNullOrWhiteSpace(transaction.ExpenseName)) return transaction.ExpenseName;
+		return DebitTypeName(transaction);
+	}
+
+	private static string DebitTypeName(TransactionDto transaction) => transaction.Type switch
+	{
+		"purchase" => "Expense",
+		"deposit" => "Deposit",
+		"withdrawal" => "Withdrawal",
+		"transfer" => "Transfer",
+		_ => transaction.Type
+	};
+
+	private List<ActivityRow> ActivityRows
+	{
+		get
+		{
+			var rows = new List<ActivityRow>();
+			if (_view != ActivityView.Credit)
+			{
+				foreach (var transaction in _transactions)
+				{
+					var change = ChangeFor(transaction);
+					rows.Add(new ActivityRow(
+						transaction.TransactionDate,
+						transaction.Id,
+						DebitDescription(transaction),
+						"Debit",
+						"activity-debit",
+						transaction.Type == "purchase" ? transaction.Quantity.ToString(CultureInfo.InvariantCulture) : "—",
+						$"{(change > 0 ? "+" : "−")}{Currency(Math.Abs(change))}",
+						change < 0 ? "amount-negative" : "amount-positive",
+						_balanceAfter.TryGetValue(transaction.Id, out var balance) ? Currency(balance) : "—",
+						null,
+						0));
+				}
+			}
+
+			if (_view != ActivityView.Debit)
+			{
+				foreach (var transaction in _creditTransactions)
+				{
+					var isCharge = transaction.Type == "charge";
+					var remaining = isCharge ? RemainingForCharge(transaction.Id) : 0L;
+					var label = isCharge ? "Credit purchase" : "Credit payment";
+					rows.Add(new ActivityRow(
+						transaction.TransactionDate,
+						transaction.Id,
+						string.IsNullOrWhiteSpace(transaction.Description) ? label : $"{label}: {transaction.Description}",
+						"Credit",
+						"activity-credit",
+						"—",
+						$"{(isCharge ? "−" : "+")}{Currency(transaction.AmountCents)}",
+						isCharge ? "amount-negative" : "amount-positive",
+						isCharge ? $"Due {Currency(remaining)}" : "—",
+						isCharge ? transaction : null,
+						remaining));
+				}
+			}
+
+			return rows.OrderByDescending(row => row.Date, StringComparer.Ordinal).ThenByDescending(row => row.SortId).ToList();
+		}
+	}
+
+	private int PageCount => Math.Max(1, (ActivityRows.Count + PageSize - 1) / PageSize);
+	private List<ActivityRow> PagedRows => ActivityRows.Skip((_page - 1) * PageSize).Take(PageSize).ToList();
+
+	private void SetView(ActivityView view) { _view = view; _page = 1; }
+	private void SetPage(int page) => _page = Math.Clamp(page, 1, PageCount);
+
+	private long RemainingForCharge(long chargeId)
+	{
+		var unassigned = _creditTransactions
+			.Where(item => item.Type == "payment" && item.ChargeTransactionId is null)
+			.Sum(item => item.AmountCents);
+		foreach (var charge in _creditTransactions
+			.Where(item => item.Type == "charge")
+			.OrderBy(item => item.TransactionDate, StringComparer.Ordinal)
+			.ThenBy(item => item.Id))
+		{
+			var linked = _creditTransactions
+				.Where(item => item.Type == "payment" && item.ChargeTransactionId == charge.Id)
+				.Sum(item => item.AmountCents);
+			var remaining = Math.Max(0L, charge.AmountCents - linked);
+			var applied = Math.Min(remaining, unassigned);
+			unassigned -= applied;
+			remaining -= applied;
+			if (charge.Id == chargeId) return remaining;
+		}
+		return 0;
+	}
+
+	private void OpenDialog(DialogKind kind)
+	{
+		_dialog = kind;
+		_dialogError = null;
+		_message = null;
+		_amount = 0;
+		_note = string.Empty;
+		_toAccountId = null;
+		_chargeId = null;
+		_date = DateOnly.FromDateTime(DateTime.Today);
+	}
+
+	private void OpenPayment(CreditTransactionDto charge)
+	{
+		OpenDialog(DialogKind.Payment);
+		_chargeId = charge.Id;
+		_amount = RemainingForCharge(charge.Id) / 100m;
+	}
+
+	private void OpenCreditLimit()
+	{
+		OpenDialog(DialogKind.CreditLimit);
+		_hasLimit = true;
+		_creditLimit = CreditLimit / 100m;
+	}
+
+	private void OnChargeSelected()
+	{
+		_amount = _chargeId is long id ? RemainingForCharge(id) / 100m : 0;
+	}
+
+	private void CloseDialog() { _dialog = DialogKind.None; _dialogError = null; }
+
+	private static bool ValidAmount(decimal amount) => amount > 0 && amount <= 999999999999.99m && amount == decimal.Round(amount, 2);
+	private static long ToCents(decimal amount) => decimal.ToInt64(amount * 100m);
+	private string DateText => _date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+	private async Task SaveDialogAsync()
+	{
+		if (_account is null) return;
+		_dialogError = null;
+
+		if (_dialog == DialogKind.CreditLimit)
+		{
+			if (_hasLimit && !ValidAmount(_creditLimit))
+			{
+				_dialogError = "Enter a valid credit limit with no more than two decimal places.";
+				return;
+			}
+		}
+		else if (!ValidAmount(_amount))
+		{
+			_dialogError = "Enter a valid amount with no more than two decimal places.";
 			return;
 		}
-		_isSaving = true;
-		_error = null;
+
+		var cents = ToCents(_amount);
+		string success;
+		Func<Task> send;
+
+		switch (_dialog)
+		{
+			case DialogKind.Deposit:
+				success = "Money added to your account.";
+				send = () => Api.PostAsync<JsonElement>("api/transactions", new { type = "deposit", toAccountId = AccountId, amountCents = cents, transactionDate = DateText, description = _note.Trim() });
+				break;
+			case DialogKind.Withdrawal:
+				if (cents > _account.BalanceCents) { _dialogError = $"Insufficient funds. This account has {Currency(_account.BalanceCents)} available."; return; }
+				success = "Withdrawal recorded.";
+				send = () => Api.PostAsync<JsonElement>("api/transactions", new { type = "withdrawal", fromAccountId = AccountId, amountCents = cents, transactionDate = DateText, description = _note.Trim() });
+				break;
+			case DialogKind.Transfer:
+				if (_toAccountId is null || _toAccountId == AccountId) { _dialogError = "Choose an account other than the current account."; return; }
+				if (cents > _account.BalanceCents) { _dialogError = $"Insufficient funds. This account has {Currency(_account.BalanceCents)} available."; return; }
+				var toId = _toAccountId.Value;
+				success = "Transfer recorded.";
+				send = () => Api.PostAsync<JsonElement>("api/transactions", new { type = "transfer", fromAccountId = AccountId, toAccountId = toId, amountCents = cents, transactionDate = DateText, description = _note.Trim() });
+				break;
+			case DialogKind.CreditUse:
+				if (string.IsNullOrWhiteSpace(_note)) { _dialogError = "Enter a purchase description."; return; }
+				if (cents > AvailableCredit) { _dialogError = $"This purchase exceeds available credit ({Currency(AvailableCredit)})."; return; }
+				success = "Credit purchase recorded.";
+				send = () => Api.PostAsync<JsonElement>("api/credit-transactions", new { bankAccountId = AccountId, type = "charge", amountCents = cents, transactionDate = DateText, description = _note.Trim() });
+				break;
+			case DialogKind.Payment:
+				if (SelectedCharge is null) { _dialogError = "Choose a credit purchase to pay."; return; }
+				var chargeId = SelectedCharge.Id;
+				var remaining = RemainingForCharge(chargeId);
+				if (cents > remaining) { _dialogError = $"Payment cannot exceed this purchase's remaining amount of {Currency(remaining)}."; return; }
+				if (cents > _account.BalanceCents) { _dialogError = $"Insufficient debit funds on this account. Available: {Currency(_account.BalanceCents)}."; return; }
+				success = $"Payment of {Currency(cents)} recorded.";
+				var accountName = _account.Name;
+				send = () => Api.PostAsync<JsonElement>("api/credit-transactions", new { bankAccountId = AccountId, type = "payment", amountCents = cents, transactionDate = DateText, description = $"Payment from {accountName} debit balance", chargeTransactionId = chargeId });
+				break;
+			case DialogKind.CreditLimit:
+				var limit = _hasLimit ? (long?)ToCents(_creditLimit) : null;
+				if (limit is not null && limit < Outstanding) { _dialogError = $"The limit cannot be lower than the outstanding credit balance ({Currency(Outstanding)})."; return; }
+				success = limit is null ? "Credit removed from this account." : "Credit limit updated.";
+				send = () => Api.PatchAsync<AccountDto>($"api/accounts/{AccountId}", new { creditLimitCents = limit });
+				break;
+			default:
+				return;
+		}
+
+		_busy = true;
 		try
 		{
-			await Api.PatchAsync<AccountDto>($"api/accounts/{_account.Id}", new { creditLimitCents = _hasCreditLimit ? decimal.ToInt64(_creditLimit * 100m) : (long?)null });
-			_showCreditLimitEditor = false;
-			_message = "Credit limit updated.";
-			await OnParametersSetAsync();
+			await send();
+			_dialog = DialogKind.None;
+			_message = success;
+			await LoadAsync();
 		}
-		catch (FinanceApiException exception) { _error = exception.Message; }
-		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
-		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
-		finally { _isSaving = false; }
+		catch (FinanceApiException exception) { _dialogError = exception.Message; }
+		catch (HttpRequestException) { _dialogError = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (JsonException) { _dialogError = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		finally { _busy = false; }
 	}
 
-	private static string Currency(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));
-	private static string FormatDate(string value) => DateOnly.TryParse(value, out var date) ? date.ToString("MMM d, yyyy", CultureInfo.GetCultureInfo("en-PH")) : value;
+	private static string Currency(long cents) => (cents / 100m).ToString("C2", PhilippineCulture);
+	private static string FormatDate(string value) => DateOnly.TryParse(value, CultureInfo.InvariantCulture, out var date) ? date.ToString("MMM d, yyyy", PhilippineCulture) : value;
 }

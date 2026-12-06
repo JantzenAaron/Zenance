@@ -1757,3 +1757,364 @@ html[data-theme="dark"] .dialog-card {
         grid-template-columns: 5.5rem minmax(0, 1fr);
     }
 }
+/* ==========================================================================
+   Account detail page (Zenance.Client\Pages\BankAccountDetail.razor)
+   APPEND to the END of Zenance.Client\wwwroot\css\zenance-client.css.
+   Unscoped. Colour/gradient rules for .bank-card, .bank-gcash, .card-glow,
+   .card-chip, .card-balance etc. are expected to come from the shared
+   zenance.css (copied from Zenance.Web\wwwroot); only detail-page layout,
+   filter, action, activity, pagination and dialog rules live here.
+   ========================================================================== */
+
+.account-detail-title {
+    margin: 0 0 .25rem;
+    color: #202821;
+    font-size: clamp(1.7rem, 4vw, 2.35rem);
+    font-weight: 750;
+    letter-spacing: -.05em;
+    line-height: 1.1;
+}
+
+.account-activity-title {
+    margin: 0 0 1rem;
+    color: #798278;
+    font-size: .95rem;
+    font-weight: 600;
+}
+
+.account-activity-filters-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
+}
+
+.activate-credit-btn {
+    margin-left: auto;
+}
+
+.account-activity-filters {
+    display: flex;
+    align-items: center;
+    gap: .2rem;
+    padding: .2rem;
+    border-radius: 999px;
+    background: #f2f4ee;
+}
+
+    .account-activity-filters button {
+        padding: .45rem .8rem;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: #6f796f;
+        font-size: .78rem;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+        .account-activity-filters button.selected {
+            background: #fff;
+            color: #304532;
+            box-shadow: 0 1px 5px rgb(34 45 34 / 10%);
+        }
+
+/* Card pair */
+.account-card-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 22rem));
+    gap: 1rem;
+    margin: 1.25rem 0;
+}
+
+    .account-card-pair .detail-bank-card {
+        width: 100%;
+        margin: 0;
+    }
+
+/* Credit facility panel spacing on this page */
+.credit-facility-card + .transaction-actions {
+    margin-top: 1rem;
+}
+
+/* Quick actions */
+.transaction-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: .75rem;
+    margin: 1.25rem 0;
+}
+
+.transaction-action {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .85rem 1rem;
+    border: 1px solid #e7ebe3;
+    border-radius: 1rem;
+    background: #fff;
+    color: #26342a;
+    text-align: left;
+    cursor: pointer;
+    transition: transform .16s ease, box-shadow .16s ease;
+}
+
+    .transaction-action:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 22px rgb(47 59 42 / 8%);
+    }
+
+    .transaction-action:disabled {
+        opacity: .55;
+        cursor: not-allowed;
+    }
+
+    .transaction-action strong {
+        display: block;
+        font-size: .92rem;
+        font-weight: 650;
+    }
+
+    .transaction-action small {
+        display: block;
+        color: #7d877d;
+        font-size: .74rem;
+    }
+
+.action-icon {
+    display: grid;
+    width: 2.4rem;
+    height: 2.4rem;
+    flex: 0 0 2.4rem;
+    place-items: center;
+    border-radius: .8rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.deposit-action .action-icon {
+    background: #e1efe8;
+    color: #3b735e;
+}
+
+.withdrawal-action .action-icon {
+    background: #eee8ff;
+    color: #7466ad;
+}
+
+.transfer-action .action-icon {
+    background: #f7e9dc;
+    color: #a56646;
+}
+
+.credit-use-action .action-icon {
+    background: #e8f4cd;
+    color: #536b38;
+}
+
+/* Activity table */
+.history-card:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+.history-card h2 {
+    margin: 0 0 1rem;
+    color: #26342a;
+    font-size: 1.08rem;
+    font-weight: 680;
+}
+
+.empty-list {
+    margin: 0;
+    color: #848d83;
+    font-size: .88rem;
+}
+
+.activity-type {
+    display: inline-flex;
+    padding: .25rem .6rem;
+    border-radius: 999px;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.activity-debit {
+    background: #e1efe8;
+    color: #2f6552;
+}
+
+.activity-credit {
+    background: #eee8ff;
+    color: #5d4f9b;
+}
+
+.amount-positive {
+    color: #278261;
+    font-weight: 650;
+}
+
+.amount-negative {
+    color: #9b493a;
+    font-weight: 650;
+}
+
+.credit-paid-status {
+    color: #35623b;
+    font-size: .8rem;
+    font-weight: 700;
+}
+
+.activity-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .85rem;
+    margin-top: 1rem;
+    color: #7d877d;
+    font-size: .78rem;
+}
+
+    .activity-pagination button {
+        padding: .4rem .85rem;
+        border: 1px solid #d7ded2;
+        border-radius: .65rem;
+        background: #fff;
+        color: #315d50;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+        .activity-pagination button:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+/* Dialogs (debit actions, credit use, credit payment, credit limit) */
+.transaction-dialog-backdrop,
+.account-payment-backdrop {
+    position: fixed;
+    z-index: 40;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(20 30 23 / 48%);
+}
+
+.transaction-dialog,
+.account-payment-dialog {
+    width: min(100%, 32rem);
+    max-height: min(90vh, 52rem);
+    overflow: auto;
+    padding: clamp(1.25rem, 4vw, 1.75rem);
+    border: 1px solid #e7ebe3;
+    border-radius: 1.25rem;
+    background: #fff;
+    box-shadow: 0 24px 70px rgb(20 30 23 / 24%);
+}
+
+.dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+    .dialog-header h2 {
+        margin: 0;
+        color: #26342a;
+        font-size: 1.3rem;
+        letter-spacing: -.035em;
+    }
+
+.dialog-eyebrow {
+    margin: 0 0 .2rem;
+    color: #8a9387;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .6rem;
+    margin-top: 1.25rem;
+}
+
+.transaction-dialog .form-label,
+.account-payment-dialog .form-label {
+    display: block;
+    margin-bottom: .35rem;
+    color: #465349;
+    font-size: .87rem;
+    font-weight: 650;
+}
+
+.credit-payment-help {
+    margin: 0 0 1rem;
+    color: #68746a;
+    font-size: .88rem;
+    line-height: 1.5;
+}
+
+.transaction-dialog .check-field {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    color: #465349;
+    font-size: .87rem;
+    font-weight: 650;
+}
+
+/* Dark theme */
+html[data-theme="dark"] .account-detail-title,
+html[data-theme="dark"] .history-card h2,
+html[data-theme="dark"] .dialog-header h2,
+html[data-theme="dark"] .transaction-action {
+    color: #e4ebe3;
+}
+
+html[data-theme="dark"] .transaction-action,
+html[data-theme="dark"] .transaction-dialog,
+html[data-theme="dark"] .account-payment-dialog,
+html[data-theme="dark"] .activity-pagination button {
+    border-color: #344236;
+    background: #1b251e;
+}
+
+html[data-theme="dark"] .account-activity-filters {
+    background: #202c23;
+}
+
+    html[data-theme="dark"] .account-activity-filters button.selected {
+        background: #354437;
+        color: #e4ebe3;
+    }
+
+html[data-theme="dark"] .transaction-action small,
+html[data-theme="dark"] .credit-payment-help,
+html[data-theme="dark"] .empty-list,
+html[data-theme="dark"] .account-activity-title {
+    color: #a7b3a8;
+}
+
+@media (max-width: 640px) {
+    .account-card-pair {
+        grid-template-columns: 1fr;
+    }
+
+    .account-activity-filters button {
+        padding: .4rem .6rem;
+        font-size: .72rem;
+    }
+
+    .dialog-actions {
+        flex-direction: column-reverse;
+    }
+}
