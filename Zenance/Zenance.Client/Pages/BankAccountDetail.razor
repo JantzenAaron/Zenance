@@ -36,8 +36,14 @@ else
 		}
 	</div>
 
-	@if (_message is not null) { <div class="notice" role="status">@_message</div> }
-	@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
+	@if (_message is not null)
+	{
+		<div class="notice" role="status">@_message</div>
+	}
+	@if (_error is not null)
+	{
+		<div class="notice notice-error" role="alert">@_error</div>
+	}
 
 	<div class="account-card-pair">
 		<article class="bank-card detail-bank-card @BankCardPalette.ClassFor(_account.Name)">
@@ -157,7 +163,10 @@ else
 					<button class="dialog-close" type="button" aria-label="Close" @onclick="CloseDialog">×</button>
 				</header>
 
-				@if (_dialogError is not null) { <div class="alert alert-warning" role="alert">@_dialogError</div> }
+				@if (_dialogError is not null)
+				{
+					<div class="alert alert-warning" role="alert">@_dialogError</div>
+				}
 
 				@if (_dialog == DialogKind.Payment)
 				{
@@ -210,7 +219,10 @@ else
 									<label class="form-label" for="dlg-to">Transfer to</label>
 									<select id="dlg-to" class="form-select" @bind="_toAccountId">
 										<option value="">Choose an account</option>
-										@foreach (var account in OtherAccounts) { <option value="@account.Id">@account.Name</option> }
+										@foreach (var account in OtherAccounts)
+										{
+											<option value="@account.Id">@account.Name</option>
+										}
 									</select>
 								</div>
 							}
@@ -219,7 +231,10 @@ else
 								<div class="mb-3">
 									<label class="form-label" for="dlg-charge">Credit purchase</label>
 									<select id="dlg-charge" class="form-select" @bind="_chargeId" @bind:after="OnChargeSelected">
-										@foreach (var charge in OutstandingCharges) { <option value="@charge.Id">@(string.IsNullOrWhiteSpace(charge.Description) ? "Credit purchase" : charge.Description) — @Currency(RemainingForCharge(charge.Id)) remaining</option> }
+										@foreach (var charge in OutstandingCharges)
+										{
+											<option value="@charge.Id">@(string.IsNullOrWhiteSpace(charge.Description) ? "Credit purchase" : charge.Description) — @Currency(RemainingForCharge(charge.Id)) remaining</option>
+										}
 									</select>
 								</div>
 							}
