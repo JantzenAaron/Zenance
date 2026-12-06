@@ -1,16 +1,53 @@
 @page "/settings"
+@inject IJSRuntime JS
 
 <PageTitle>Settings | Zenance</PageTitle>
-<div class="page-title-row"><div><p class="eyebrow">PREFERENCES &amp; SECURITY</p><h1>Settings</h1><p class="page-intro">Account access and app information.</p></div></div>
-<section class="dashboard-panel settings-panel">
-	<div><p class="eyebrow">SIGN-IN</p><h2>Cloudflare Access</h2><p>Zenance Cloud uses Cloudflare Access to control who can open this site. Access policies are managed by the site owner in Cloudflare; only approved email addresses can sign in.</p><p>This cloud version does not use the local app’s ASP.NET Identity accounts or passwords. To change your access, contact the person who manages the Zenance Cloudflare account.</p></div>
+<div class="page-title-row"><div><p class="eyebrow">PREFERENCES &amp; SECURITY</p><h1>Settings</h1><p class="page-intro">Personalize your app and manage your data safely.</p></div></div>
+<section class="dashboard-panel settings-panel settings-preference-row">
+	<div><p class="eyebrow">APPEARANCE</p><h2>Day and night mode</h2><p>Choose a comfortable look for Zenance on this device.</p></div>
+	<button type="button" class="btn btn-outline-primary settings-toggle" @onclick="ToggleThemeAsync" aria-pressed="@_isDarkMode">@(_isDarkMode ? "Switch to day mode" : "Switch to night mode")</button>
 </section>
 <section class="dashboard-panel settings-panel">
-	<div><p class="eyebrow">BUDGETS</p><h2>Pay periods</h2><p>Review earnings and plan expenses by pay period.</p><a class="btn btn-outline-primary mt-3" href="/periods">Open pay periods</a></div>
+	<div><p class="eyebrow">SIGN-IN</p><h2>Cloudflare Access</h2><p>Zenance Cloud signs you in with an approved email and a one-time code. It does not have a Zenance password to change.</p><button class="btn btn-outline-primary mt-2" type="button" @onclick="() => _showSignInHelp = true">Change password / sign-in help</button></div>
 </section>
 <section class="dashboard-panel settings-panel">
-	<div><p class="eyebrow">YOUR DATA</p><h2>Private finance data</h2><p>Finance data is stored in the Zenance Cloud database and the API requires an authorized Cloudflare Access session. Cloud changes do not sync back to the local SQLite database on your PC. Avoid sharing screenshots or links that expose your balances or activity.</p></div>
+	<div><p class="eyebrow">BUDGETS</p><h2>Pay periods</h2><p>Review earnings and plan expenses by pay period.</p><a class="btn btn-outline-primary mt-2" href="/periods">Open pay periods</a></div>
 </section>
 <section class="dashboard-panel settings-panel">
-	<div><p class="eyebrow">APP</p><h2>Install Zenance</h2><p>On a supported browser, use the browser’s install or “Add to Home screen” option to add Zenance to your device. The installed app uses the same protected account and finance data.</p></div>
+	<div><p class="eyebrow">YOUR DATA</p><h2>Data and privacy</h2><p>Cloud finance data is stored separately from your local SQLite data. Avoid sharing screenshots or links that expose balances and activity.</p><p class="settings-warning">A password-protected reset is not available: sign-in uses one-time codes, and the current Cloud database is not separated by signed-in user. Resetting it here could erase other users’ records.</p><button class="btn btn-outline-danger mt-2" type="button" disabled title="A safe, per-user reset is not configured">Reset data unavailable</button></div>
 </section>
+<section class="dashboard-panel settings-panel">
+	<div><p class="eyebrow">APP</p><h2>Install Zenance</h2><p>On a supported browser, use the browser’s install or “Add to Home screen” option to add Zenance to your device.</p></div>
+</section>
+
+@if (_showSignInHelp)
+{
+	<div class="settings-drawer-backdrop" @onclick="() => _showSignInHelp = false">
+		<aside class="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="signin-help-title" @onclick:stopPropagation="true">
+			<div class="panel-heading"><div><p class="eyebrow">ACCOUNT ACCESS</p><h2 id="signin-help-title">Password &amp; sign-in</h2></div><button type="button" class="dialog-close" aria-label="Close" @onclick="() => _showSignInHelp = false">×</button></div>
+			<p>This cloud app uses Cloudflare Access email codes, not a Zenance password. There is no password form or password to update.</p>
+			<p>To change which email addresses can sign in, contact the Zenance site administrator. To sign in again, use the site’s “Sign out” link.</p>
+			<button type="button" class="btn btn-outline-secondary mt-2" @onclick="() => _showSignInHelp = false">Close</button>
+		</aside>
+	</div>
+}
+
+@code {
+	private bool _isDarkMode;
+	private bool _showSignInHelp;
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (!firstRender) return;
+		var theme = await JS.InvokeAsync<string>("zenanceTheme.get");
+		_isDarkMode = theme == "dark";
+		await JS.InvokeVoidAsync("zenanceTheme.set", _isDarkMode ? "dark" : "light");
+		StateHasChanged();
+	}
+
+	private async Task ToggleThemeAsync()
+	{
+		_isDarkMode = !_isDarkMode;
+		await JS.InvokeVoidAsync("zenanceTheme.set", _isDarkMode ? "dark" : "light");
+	}
+}

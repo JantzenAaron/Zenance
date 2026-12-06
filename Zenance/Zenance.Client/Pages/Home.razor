@@ -32,15 +32,25 @@ else
 		<div class="balance-orb balance-orb-one"></div>
 		<div class="balance-orb balance-orb-two"></div>
 		<div class="balance-topline">
-			<span class="balance-label">Personal · All accounts</span>
 			<button type="button" class="balance-visibility-toggle" @onclick="ToggleCurrentMoneyVisibility" aria-label="@(_hideCurrentMoney ? "Show current money" : "Hide current money")" title="@(_hideCurrentMoney ? "Show current money" : "Hide current money")"><span aria-hidden="true">@(_hideCurrentMoney ? "◎" : "◉")</span></button>
 		</div>
 		<p class="balance-caption">Current money</p>
-		<strong class="balance-amount">@(_hideCurrentMoney ? "-----" : FormatAmount(_accounts.Sum(account => account.BalanceCents)))</strong>
+		<strong class="balance-amount">@(_hideCurrentMoney ? "••••••" : FormatAmount(_accounts.Sum(account => account.BalanceCents)))</strong>
 		<div class="balance-bottomline">
 			<a class="accounts-chip" href="/accounts"><span aria-hidden="true">▤</span> @_accounts.Count account(s)</a>
 			<span class="currency-chip">PHP <span aria-hidden="true">⌄</span></span>
 		</div>
+	</section>
+
+	<section class="dashboard-panel spending-analytics">
+		<div class="panel-heading"><div><p class="eyebrow">LAST 7 DAYS</p><h2>Spending overview</h2></div><strong class="analytics-total">@FormatAmount(LastSevenDaySpending)</strong></div>
+		<div class="spending-chart" role="img" aria-label="Spending by day for the last seven days">
+			@foreach (var day in SpendingByDay)
+			{
+				<div class="spending-day"><span class="spending-bar-track"><span class="spending-bar-fill" style="height: @AnalyticsBarHeight(day.AmountCents)%"></span></span><span class="spending-day-label">@day.Label</span></div>
+			}
+		</div>
+		<p class="analytics-caption">Purchases and withdrawals · transfers excluded</p>
 	</section>
 
 	<section class="dashboard-panel transactions-panel transactions-expanded">
@@ -52,17 +62,32 @@ else
 		else
 		{
 			<div class="transaction-list">
-				@foreach (var transaction in _transactions)
+				@foreach (var transaction in CurrentPageTransactions)
 				{
-					<a class="transaction-row" href="/transactions">
+					<button type="button" class="transaction-row transaction-row-button" @onclick="() => OpenTransactionDetails(transaction)" aria-label="View details for @TransactionTitle(transaction)">
 						<span class="transaction-icon @IconClass(transaction.Type)" aria-hidden="true">@Icon(transaction.Type)</span>
 						<span class="transaction-copy"><strong>@TransactionTitle(transaction)</strong><small>@TransactionDetail(transaction)</small></span>
 						<span class="transaction-amount @(transaction.Type == "deposit" ? "transaction-positive" : string.Empty)">@TransactionAmount(transaction)</span>
-					</a>
+					</button>
 				}
+			</div>
+			<div class="pagination-controls" aria-label="Dashboard transaction pages">
+				<button type="button" class="btn btn-sm btn-outline-secondary" @onclick="PreviousTransactionPage" disabled="@(_transactionPage == 1)">Previous</button>
+				<span>Page @_transactionPage of @TransactionPageCount</span>
+				<button type="button" class="btn btn-sm btn-outline-secondary" @onclick="NextTransactionPage" disabled="@(_transactionPage >= TransactionPageCount)">Next</button>
 			</div>
 		}
 	</section>
+}
+
+@if (_selectedTransaction is not null)
+{
+	<div class="dialog-backdrop" @onclick="CloseTransactionDetails">
+		<section class="dialog-card transaction-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="transaction-details-title" @onclick:stopPropagation="true">
+			<div class="panel-heading"><div><p class="eyebrow">TRANSACTION DETAILS</p><h2 id="transaction-details-title">@TransactionTitle(_selectedTransaction)</h2></div><button type="button" class="dialog-close" aria-label="Close" @onclick="CloseTransactionDetails">×</button></div>
+			<dl class="transaction-details-list"><dt>Type</dt><dd>@_selectedTransaction.Type</dd><dt>Date</dt><dd>@TransactionDetailDate(_selectedTransaction)</dd><dt>Account</dt><dd>@TransactionAccount(_selectedTransaction)</dd><dt>Amount</dt><dd>@TransactionAmount(_selectedTransaction)</dd>@if (_selectedTransaction.Type == "purchase") { <dt>Quantity</dt><dd>@_selectedTransaction.Quantity</dd> }@if (!string.IsNullOrWhiteSpace(_selectedTransaction.Description)) { <dt>Description</dt><dd>@_selectedTransaction.Description</dd> }</dl>
+		</section>
+	</div>
 }
 
 @if (_showTransactionForm && !_isLoading && _errorMessage is null)
@@ -102,8 +127,10 @@ else
 @code {
 	private static readonly CultureInfo PhilippineCulture = CultureInfo.GetCultureInfo("en-PH");
 	private bool _isLoading = true;
-	private bool _hideCurrentMoney;
+	private bool _hideCurrentMoney = true;
 	private bool _showTransactionForm;
+	private TransactionDto? _selectedTransaction;
+	private int _transactionPage = 1;
 	private bool _isSaving;
 	private string? _errorMessage;
 	private string? _formError;
@@ -132,7 +159,8 @@ else
 			await Task.WhenAll(accountsTask, transactionsTask);
 			_accounts = accountsTask.Result ?? throw new JsonException("The accounts response was empty.");
 			_transactions = (transactionsTask.Result ?? throw new JsonException("The transactions response was empty."))
-				.OrderByDescending(item => item.TransactionDate).ThenByDescending(item => item.Id).Take(6).ToList();
+				.OrderByDescending(item => item.TransactionDate).ThenByDescending(item => item.Id).ToList();
+			_transactionPage = Math.Min(_transactionPage, TransactionPageCount);
 		}
 		catch (FinanceApiException exception) { _errorMessage = exception.Message; }
 		catch (HttpRequestException) { _errorMessage = "The protected finance API could not be reached. Check your connection and try again."; }
@@ -140,7 +168,22 @@ else
 		finally { _isLoading = false; }
 	}
 
+	private IEnumerable<TransactionDto> CurrentPageTransactions => _transactions.Skip((_transactionPage - 1) * 6).Take(6);
+	private int TransactionPageCount => Math.Max(1, (int)Math.Ceiling(_transactions.Count / 6d));
+	private IEnumerable<SpendingDay> SpendingByDay => Enumerable.Range(0, 7).Select(offset =>
+	{
+		var date = DateOnly.FromDateTime(DateTime.Today.AddDays(offset - 6));
+		var total = _transactions.Where(item => item.Type is "purchase" or "withdrawal" && DateOnly.TryParse(item.TransactionDate, out var itemDate) && itemDate == date).Sum(item => item.AmountCents);
+		return new SpendingDay(date.ToString("ddd", PhilippineCulture), total);
+	});
+	private long LastSevenDaySpending => _transactions.Where(item => item.Type is "purchase" or "withdrawal" && DateOnly.TryParse(item.TransactionDate, out var date) && date >= DateOnly.FromDateTime(DateTime.Today.AddDays(-6)) && date <= DateOnly.FromDateTime(DateTime.Today)).Sum(item => item.AmountCents);
+	private int AnalyticsBarHeight(long amount) => SpendingByDay.Select(day => day.AmountCents).DefaultIfEmpty().Max() == 0 ? 0 : (int)Math.Round(amount * 100d / SpendingByDay.Max(day => day.AmountCents));
+
 	private void ToggleCurrentMoneyVisibility() => _hideCurrentMoney = !_hideCurrentMoney;
+	private void PreviousTransactionPage() { if (_transactionPage > 1) _transactionPage--; }
+	private void NextTransactionPage() { if (_transactionPage < TransactionPageCount) _transactionPage++; }
+	private void OpenTransactionDetails(TransactionDto transaction) => _selectedTransaction = transaction;
+	private void CloseTransactionDetails() => _selectedTransaction = null;
 	private void OpenTransactionForm() { _formError = null; _showTransactionForm = true; }
 	private void CloseTransactionForm() { _showTransactionForm = false; _formError = null; }
 
@@ -198,8 +241,17 @@ else
 	private static string TransactionAmount(TransactionDto transaction) =>
 		$"{(transaction.Type == "deposit" ? "+" : transaction.Type == "transfer" ? string.Empty : "−")}{FormatAmount(transaction.AmountCents)}";
 
+	private static string TransactionDetailDate(TransactionDto transaction) => DateOnly.TryParse(transaction.TransactionDate, out var date) ? date.ToString("MMMM d, yyyy", PhilippineCulture) : transaction.TransactionDate;
+	private static string TransactionAccount(TransactionDto transaction) => transaction.Type switch
+	{
+		"deposit" => transaction.ToAccountName ?? "Account",
+		"transfer" => $"{transaction.FromAccountName} → {transaction.ToAccountName}",
+		_ => transaction.FromAccountName ?? "Account"
+	};
+
 	private static string IconClass(string type) => type switch { "deposit" => "incoming", "transfer" => "transfer", _ => "outgoing" };
 	private static string Icon(string type) => type switch { "deposit" => "↙", "transfer" => "↔", _ => "↗" };
 	private static string FormatAmount(long cents) => (cents / 100m).ToString("C2", PhilippineCulture);
+	private sealed record SpendingDay(string Label, long AmountCents);
 	private sealed record IdResponse(long Id);
 }

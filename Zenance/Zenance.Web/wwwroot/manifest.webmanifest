@@ -1,7 +1,8 @@
 {
   "name": "Zenance",
   "short_name": "Zenance",
-  "description": "Personal salary and expense tracker",
+  "description": "
+  salary and expense tracker",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

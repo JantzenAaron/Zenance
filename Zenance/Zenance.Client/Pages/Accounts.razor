@@ -5,7 +5,7 @@
 <PageTitle>Bank accounts | Zenance</PageTitle>
 
 <div class="page-title-row">
-	<div><p class="eyebrow">YOUR MONEY</p><h1>Bank accounts</h1><p class="page-intro">See balances, manage credit limits, and open account activity.</p></div>
+	<div><p class="eyebrow">YOUR MONEY</p><h1>Bank accounts</h1><p class="page-intro">See balances and open account activity.</p></div>
 </div>
 
 @if (_message is not null)
@@ -52,7 +52,6 @@ else if (_accounts.Count > 0)
 						<strong class="card-balance">@CardCurrency(account.BalanceCents)</strong>
 						<span class="card-footline"><span>ZENANCE PERSONAL</span><span>VIEW ACCOUNT ↗</span></span>
 					</a>
-					<button type="button" class="btn btn-sm btn-outline-secondary account-limit-button" @onclick="() => BeginEdit(account)">Edit credit limit</button>
 				</div>
 			}
 		</div>

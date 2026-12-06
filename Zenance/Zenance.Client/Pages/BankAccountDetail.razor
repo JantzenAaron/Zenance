@@ -13,7 +13,23 @@
 else
 {
 	<div class="page-title-row"><div><p class="eyebrow">ACCOUNT ACTIVITY</p><h1>@_account.Name</h1><p class="page-intro">Current balance · @Currency(_account.BalanceCents)</p></div></div>
-	<div class="inline-actions account-detail-actions"><a class="btn btn-primary" href="/transactions?accountId=@AccountId">Add transaction</a><a class="btn btn-outline-secondary" href="/credits">Credit management</a></div>
+	<div class="inline-actions account-detail-actions"><a class="btn btn-primary" href="/transactions?accountId=@AccountId">Add transaction</a><a class="btn btn-outline-secondary" href="/credits">Credit management</a><button type="button" class="btn btn-outline-secondary" @onclick="OpenCreditLimitEditor">@(_account.CreditLimitCents is null ? "Activate credit" : "Edit credit limit")</button></div>
+	@if (_message is not null) { <div class="notice" role="status">@_message</div> }
+	@if (_showCreditLimitEditor)
+	{
+		<div class="dialog-backdrop" @onclick="CloseCreditLimitEditor">
+			<section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="account-credit-limit-title" @onclick:stopPropagation="true">
+				<div class="panel-heading"><div><p class="eyebrow">@_account.Name</p><h2 id="account-credit-limit-title">Credit limit</h2></div><button type="button" class="dialog-close" aria-label="Close" @onclick="CloseCreditLimitEditor">×</button></div>
+				@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
+				<form class="form-grid" @onsubmit="SaveCreditLimitAsync" @onsubmit:preventDefault>
+					<label class="check-field"><input type="checkbox" @bind="_hasCreditLimit" /> This account has a credit limit</label>
+					@if (_hasCreditLimit) { <label>Credit limit (PHP)<input class="form-control" type="number" min="0.01" step="0.01" @bind="_creditLimit" required /></label> }
+					<p class="form-help">The limit cannot be lower than the current outstanding credit balance.</p>
+					<div class="inline-actions"><button class="btn btn-primary" type="submit" disabled="@_isSaving">@(_isSaving ? "Saving…" : "Save credit limit")</button><button class="btn btn-outline-secondary" type="button" @onclick="CloseCreditLimitEditor">Cancel</button></div>
+				</form>
+			</section>
+		</div>
+	}
 	<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">DEBIT ACTIVITY</p><h2>Transactions</h2></div></div>
 		@if (_transactions.Count == 0) { <p class="empty-state-inline">No account activity recorded yet.</p> }
 		else
@@ -29,7 +45,7 @@ else
 	</section>
 	@if (_account.CreditLimitCents is not null)
 	{
-		<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">CREDIT ACTIVITY</p><h2>Credit facility · limit @Currency(_account.CreditLimitCents.Value)</h2></div><a href="/credits">Manage credit</a></div>
+		<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">CREDIT ACTIVITY</p><h2>Credit limit · @Currency(_account.CreditLimitCents.Value)</h2></div><a href="/credits">Manage credit</a></div>
 			@if (_creditTransactions.Count == 0) { <p class="empty-state-inline">No credit activity yet.</p> }
 			else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="text-end">Amount</th></tr></thead><tbody>@foreach (var item in _creditTransactions) { <tr><td>@FormatDate(item.TransactionDate)</td><td>@(string.IsNullOrWhiteSpace(item.Description) ? item.Type : item.Description)</td><td>@item.Type</td><td class="text-end">@Currency(item.AmountCents)</td></tr> }</tbody></table></div> }
 		</section>
@@ -41,6 +57,11 @@ else
 	private AccountDto? _account;
 	private List<TransactionDto> _transactions = [];
 	private List<CreditTransactionDto> _creditTransactions = [];
+	private bool _showCreditLimitEditor;
+	private bool _hasCreditLimit;
+	private bool _isSaving;
+	private decimal _creditLimit;
+	private string? _message;
 	private string? _error;
 
 	protected override async Task OnParametersSetAsync()
@@ -60,6 +81,40 @@ else
 		catch (FinanceApiException exception) { _error = exception.Message; }
 		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
 		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+	}
+
+	private void OpenCreditLimitEditor()
+	{
+		if (_account is null) return;
+		_hasCreditLimit = _account.CreditLimitCents is not null;
+		_creditLimit = (_account.CreditLimitCents ?? 0) / 100m;
+		_error = null;
+		_showCreditLimitEditor = true;
+	}
+
+	private void CloseCreditLimitEditor() { _showCreditLimitEditor = false; _error = null; }
+
+	private async Task SaveCreditLimitAsync()
+	{
+		if (_account is null) return;
+		if (_hasCreditLimit && (_creditLimit <= 0 || _creditLimit > 999999999999.99m || _creditLimit != decimal.Round(_creditLimit, 2)))
+		{
+			_error = "Enter a valid credit limit with no more than two decimal places.";
+			return;
+		}
+		_isSaving = true;
+		_error = null;
+		try
+		{
+			await Api.PatchAsync<AccountDto>($"api/accounts/{_account.Id}", new { creditLimitCents = _hasCreditLimit ? decimal.ToInt64(_creditLimit * 100m) : (long?)null });
+			_showCreditLimitEditor = false;
+			_message = "Credit limit updated.";
+			await OnParametersSetAsync();
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		finally { _isSaving = false; }
 	}
 
 	private static string Currency(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-PH"));

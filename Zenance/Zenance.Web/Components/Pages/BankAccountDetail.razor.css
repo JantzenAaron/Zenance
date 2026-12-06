@@ -220,6 +220,16 @@
     gap: .45rem;
     margin: 0 0 .85rem;
 }
+.account-activity-filters-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    flex-wrap: wrap;
+}
+.activate-credit-btn {
+    margin-left: auto;
+}
 
 .account-activity-filters button {
     padding: .5rem .85rem;

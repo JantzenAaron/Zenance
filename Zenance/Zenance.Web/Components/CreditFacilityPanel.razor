@@ -29,7 +29,7 @@
 	</div>
 }
 
-<section class="finance-card credit-facility-panel">
+@* <section class="finance-card credit-facility-panel">
 	<div class="credit-panel-heading">
 		<div>
 			<p class="credit-eyebrow">CREDIT</p>
@@ -48,7 +48,7 @@
 	}
 	else if (_account.CreditLimit is null)
 	{
-		<p class="credit-help">Credit tracking is off. Set the card limit to activate it. Credit purchases are tracked separately and do not change your debit balance.</p>
+		<p class="credit-help"></p>
 		@if (!_showLimitForm)
 		{
 			<button class="btn btn-primary" type="button" @onclick="() => _showLimitForm = true">Activate credit</button>
@@ -79,7 +79,7 @@
 			<div><span>Available credit</span><strong>@Currency(Math.Max(0, _account.CreditLimit.Value - _outstanding))</strong></div>
 		</div>
 	}
-</section>
+</section> *@
 
 <ToastNotification Message="@_notification" Version="_notificationVersion" />
 

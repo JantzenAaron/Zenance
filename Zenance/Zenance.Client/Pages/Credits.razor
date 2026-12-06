@@ -9,22 +9,25 @@
 
 @if (_facilities.Count == 0 && _error is null)
 {
-	<section class="dashboard-panel"><h2>No credit facilities yet</h2><p class="empty-state-inline">Open an account and add a credit limit to activate its credit facility.</p><a class="btn btn-primary" href="/accounts">Manage accounts</a></section>
+	<section class="dashboard-panel"><h2>No credit account is active</h2><p class="empty-state-inline">Enable credit for a bank account to record purchases and payments.</p><a class="btn btn-outline-primary" href="/accounts">Manage accounts</a></section>
 }
-else if (_facilities.Count > 0)
+@if (_facilities.Count > 0)
 {
-	<div class="account-grid">
-		@foreach (var facility in _facilities)
-		{
-			<article class="dashboard-panel credit-facility-card">
-				<div class="panel-heading"><div><p class="eyebrow">@facility.Account.Name</p><h2>Credit facility</h2></div><a href="/accounts/@facility.Account.Id">Account ↗</a></div>
+	<details class="credit-account-details">
+		<summary>Manage credit accounts</summary>
+		<div class="account-grid">
+			@foreach (var facility in _facilities)
+			{
+				<article class="dashboard-panel credit-facility-card">
+					<div class="panel-heading"><div><p class="eyebrow">@facility.Account.Name</p><h2>@facility.Account.Name</h2></div><a href="/accounts/@facility.Account.Id">Account ↗</a></div>
 				<div class="credit-metrics"><div><span>Credit limit</span><strong>@Currency(facility.Limit)</strong></div><div><span>Outstanding</span><strong class="credit-owing">@Currency(facility.Outstanding)</strong></div><div><span>Available</span><strong>@Currency(Math.Max(0, facility.Limit - facility.Outstanding))</strong></div></div>
 				<div class="inline-actions"><button class="btn btn-outline-primary" @onclick="() => OpenCharge(facility)">Add purchase</button>@if (facility.Outstanding > 0) { <button class="btn btn-primary" @onclick="() => OpenPayment(facility)">Make payment</button> }</div>
-			</article>
-		}
-	</div>
+						</article>
+					}
+				</div>
+			</details>
 
-	@if (_selected is not null)
+			@if (_selected is not null)
 	{
 		<section class="dashboard-panel">
 			<div class="panel-heading"><div><p class="eyebrow">@_selected.Account.Name</p><h2>@(_mode == "charge" ? "Record credit purchase" : "Make a credit payment")</h2></div><button class="btn btn-outline-secondary" @onclick="CloseForm">Cancel</button></div>
@@ -48,17 +51,55 @@ else if (_facilities.Count > 0)
 		@if (_pending.Count == 0) { <p class="empty-state-inline">You have no pending credit payments.</p> }
 		else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Credit account</th><th>Purchase</th><th class="text-end">Remaining</th><th></th></tr></thead><tbody>@foreach (var row in _pending) { <tr><td>@FormatDate(row.Charge.TransactionDate)</td><td>@row.Charge.BankAccountName</td><td>@row.Charge.Description</td><td class="text-end credit-owing">@Currency(row.Remaining)</td><td><button class="btn btn-sm btn-outline-primary" @onclick="() => OpenPayment(_facilities.Single(item => item.Account.Id == row.Charge.BankAccountId))">Pay</button></td></tr> }</tbody></table></div> }
 	</section>
+}
 
-	<section class="dashboard-panel"><div class="panel-heading"><div><p class="eyebrow">CREDIT HISTORY</p><h2>Recent credit activity</h2></div></div>
-		@if (_activity.Count == 0) { <p class="empty-state-inline">Credit purchases and payments will appear here.</p> }
-		else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th class="text-end">Amount</th></tr></thead><tbody>@foreach (var item in _activity) { <tr><td>@FormatDate(item.TransactionDate)</td><td>@item.BankAccountName</td><td>@(string.IsNullOrWhiteSpace(item.Description) ? item.Type : item.Description)</td><td>@(item.Type == "charge" ? "Credit purchase" : "Payment")</td><td class="text-end">@(item.Type == "charge" ? "−" : "+")@Currency(item.AmountCents)</td></tr> }</tbody></table></div> }
-	</section>
+<section class="dashboard-panel"><div class="credit-activity-toolbar">
+				<div class="credit-activity-heading"><p class="eyebrow">CREDIT HISTORY</p><h2>Recent credit activity</h2></div>
+				<div class="credit-activity-filters" role="group" aria-label="Filter credit activity">
+					<button type="button" class="credit-filter @(_activityFilter == "all" ? "active" : string.Empty)" aria-pressed="@(_activityFilter == "all")" @onclick='() => SetActivityFilter("all")'>All activity</button>
+					<button type="button" class="credit-filter @(_activityFilter == "debit" ? "active" : string.Empty)" aria-pressed="@(_activityFilter == "debit")" @onclick='() => SetActivityFilter("debit")'>Debit</button>
+					<button type="button" class="credit-filter @(_activityFilter == "credit" ? "active" : string.Empty)" aria-pressed="@(_activityFilter == "credit")" @onclick='() => SetActivityFilter("credit")'>Credit</button>
+				</div>
+				<button type="button" class="btn btn-primary activate-credit-button" @onclick="OpenActivation">Activate credit</button>
+			</div>
+			@if (_error is null && _accounts.Count == 0) { <p class="empty-state-inline">Add a bank account before enabling credit.</p> }
+			else if (FilteredActivity.Count == 0) { <p class="empty-state-inline">No matching credit activity yet.</p> }
+			else { <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th class="text-end">Amount</th></tr></thead><tbody>@foreach (var item in CurrentPageActivity) { <tr><td>@FormatDate(item.TransactionDate)</td><td>@item.BankAccountName</td><td>@(string.IsNullOrWhiteSpace(item.Description) ? item.Type : item.Description)</td><td>@(item.Type == "charge" ? "Debit · purchase" : "Credit · payment")</td><td class="text-end">@(item.Type == "charge" ? "−" : "+")@Currency(item.AmountCents)</td></tr> }</tbody></table></div>
+				<div class="pagination-controls" aria-label="Credit activity pages"><button type="button" class="btn btn-sm btn-outline-secondary" @onclick="PreviousActivityPage" disabled="@(_activityPage == 1)">Previous</button><span>Page @_activityPage of @ActivityPageCount</span><button type="button" class="btn btn-sm btn-outline-secondary" @onclick="NextActivityPage" disabled="@(_activityPage >= ActivityPageCount)">Next</button></div>}
+		</section>
+
+@if (_showActivation)
+{
+	<div class="dialog-backdrop" @onclick="CloseActivation">
+		<section class="dialog-card" role="dialog" aria-modal="true" aria-labelledby="activate-credit-title" @onclick:stopPropagation="true">
+			<div class="panel-heading"><div><p class="eyebrow">CREDIT ACCESS</p><h2 id="activate-credit-title">Activate credit</h2></div><button type="button" class="dialog-close" aria-label="Close" @onclick="CloseActivation">×</button></div>
+			@if (_error is not null) { <div class="notice notice-error" role="alert">@_error</div> }
+			@if (_accounts.Count == 0) { <p class="empty-state-inline">Add a bank account before enabling credit.</p> }
+			else
+			{
+				<form class="form-grid" @onsubmit="SaveActivationAsync" @onsubmit:preventDefault>
+					<label>Bank account<select class="form-select" @bind="_activationAccountId" @bind:after="OnActivationAccountChanged">@foreach (var account in _accounts) { <option value="@account.Id">@account.Name</option> }</select></label>
+					<label>Credit limit (PHP)<input class="form-control" type="number" min="0.01" step="0.01" @bind="_activationLimit" required /></label>
+					<div class="inline-actions"><button class="btn btn-primary" type="submit" disabled="@_busy">@(_busy ? "Saving…" : "Save credit limit")</button><button class="btn btn-outline-secondary" type="button" @onclick="CloseActivation">Cancel</button></div>
+				</form>
+			}
+		</section>
+	</div>
 }
 
 @code {
 	private List<AccountDto> _accounts = [];
 	private List<CreditTransactionDto> _activity = [];
 	private List<Facility> _facilities = [];
+	private bool _showActivation;
+	private int? _activationAccountId;
+	private decimal _activationLimit;
+	private int _activityPage = 1;
+	private string _activityFilter = "all";
+	private const int ActivityPageSize = 8;
+	private List<CreditTransactionDto> FilteredActivity => _activityFilter switch { "debit" => _activity.Where(item => item.Type == "charge").ToList(), "credit" => _activity.Where(item => item.Type == "payment").ToList(), _ => _activity };
+	private IEnumerable<CreditTransactionDto> CurrentPageActivity => FilteredActivity.Skip((_activityPage - 1) * ActivityPageSize).Take(ActivityPageSize);
+	private int ActivityPageCount => Math.Max(1, (int)Math.Ceiling(FilteredActivity.Count / (double)ActivityPageSize));
 	private List<PendingCredit> _pending = [];
 	private Facility? _selected;
 	private string _mode = "charge";
@@ -84,6 +125,7 @@ else if (_facilities.Count > 0)
 			_accounts = await Api.GetAsync<List<AccountDto>>("api/accounts");
 			_activity = await Api.GetAsync<List<CreditTransactionDto>>("api/credit-transactions");
 			_facilities = _accounts.Where(item => item.CreditLimitCents.HasValue).Select(account => new Facility(account, account.CreditLimitCents!.Value, Math.Max(0, _activity.Where(item => item.BankAccountId == account.Id).Sum(item => item.Type == "charge" ? item.AmountCents : -item.AmountCents)))).ToList();
+			_activityPage = Math.Min(_activityPage, ActivityPageCount);
 			BuildPending();
 		}
 		catch (FinanceApiException exception) { _error = exception.Message; }
@@ -122,6 +164,44 @@ else if (_facilities.Count > 0)
 	}
 	private void CloseForm() => _selected = null;
 	private void ResetForm() { _description = string.Empty; _amount = 0; _chargeId = null; _error = null; }
+	private void SetActivityFilter(string filter) { _activityFilter = filter; _activityPage = 1; }
+	private void PreviousActivityPage() { if (_activityPage > 1) _activityPage--; }
+	private void NextActivityPage() { if (_activityPage < ActivityPageCount) _activityPage++; }
+	private void OpenActivation()
+	{
+		_activationAccountId = _accounts.FirstOrDefault(item => item.CreditLimitCents is null)?.Id ?? _accounts.FirstOrDefault()?.Id;
+		OnActivationAccountChanged();
+		_error = null;
+		_showActivation = true;
+	}
+	private void CloseActivation() { _showActivation = false; _error = null; }
+	private void OnActivationAccountChanged()
+	{
+		var account = _accounts.FirstOrDefault(item => item.Id == _activationAccountId);
+		_activationLimit = (account?.CreditLimitCents ?? 0) / 100m;
+	}
+	private async Task SaveActivationAsync()
+	{
+		var account = _accounts.FirstOrDefault(item => item.Id == _activationAccountId);
+		if (account is null || _activationLimit <= 0 || _activationLimit > 999999999999.99m || _activationLimit != decimal.Round(_activationLimit, 2))
+		{
+			_error = "Choose an account and enter a valid credit limit with no more than two decimal places.";
+			return;
+		}
+		_busy = true;
+		_error = null;
+		try
+		{
+			await Api.PatchAsync<AccountDto>($"api/accounts/{account.Id}", new { creditLimitCents = decimal.ToInt64(_activationLimit * 100m) });
+			_showActivation = false;
+			_message = "Credit is active for this account.";
+			await LoadAsync();
+		}
+		catch (FinanceApiException exception) { _error = exception.Message; }
+		catch (HttpRequestException) { _error = "The protected finance API could not be reached. Check your connection and try again."; }
+		catch (System.Text.Json.JsonException) { _error = "The API returned an unexpected response. Try again after the latest deployment completes."; }
+		finally { _busy = false; }
+	}
 
 	private async Task SaveCreditAsync()
 	{

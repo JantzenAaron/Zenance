@@ -1340,3 +1340,420 @@ body {
         padding-right: 1rem;
     }
 }
+
+.transaction-row-button {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.transaction-row-button:hover .transaction-copy strong,
+.transaction-detail-trigger:hover {
+    color: #536b38;
+}
+
+.transaction-detail-trigger {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #303a31;
+    font: inherit;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pagination-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .85rem;
+    margin-top: 1rem;
+    color: #7d877d;
+    font-size: .78rem;
+}
+
+.spending-analytics {
+    padding-bottom: 1rem;
+}
+
+.analytics-total {
+    color: #314d3c;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.spending-chart {
+    display: grid;
+    height: 7rem;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    align-items: end;
+    gap: .6rem;
+    padding: .5rem .15rem 0;
+}
+
+.spending-day {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .4rem;
+    color: #7d877d;
+    font-size: .68rem;
+}
+
+.spending-bar-track {
+    display: flex;
+    width: min(100%, 1.7rem);
+    height: 5rem;
+    align-items: flex-end;
+    overflow: hidden;
+    border-radius: .55rem;
+    background: #f0f3eb;
+}
+
+.spending-bar-fill {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    border-radius: .5rem;
+    background: linear-gradient(180deg, #bce266, #5c8055);
+}
+
+.analytics-caption {
+    margin: .75rem 0 0;
+    color: #8a9389;
+    font-size: .72rem;
+}
+
+.transaction-detail-dialog {
+    width: min(100%, 30rem);
+}
+
+.transaction-details-list {
+    display: grid;
+    grid-template-columns: minmax(6rem, .7fr) 1.5fr;
+    gap: .75rem 1rem;
+    margin: 0;
+    font-size: .9rem;
+}
+
+.transaction-details-list dt {
+    color: #7d877d;
+    font-weight: 500;
+}
+
+.transaction-details-list dd {
+    margin: 0;
+    color: #27332a;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.credit-account-details {
+    margin: .75rem 0 1rem;
+    padding: .8rem 1rem;
+    border: 1px solid #e7ebe3;
+    border-radius: 1rem;
+    background: #fbfcf9;
+}
+
+.credit-account-details summary {
+    color: #506348;
+    font-size: .85rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.credit-account-details[open] > .account-grid {
+    margin-top: .75rem;
+}
+
+.credit-activity-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .85rem;
+}
+
+.credit-activity-heading {
+    margin-right: auto;
+}
+
+.credit-activity-heading .eyebrow {
+    margin-bottom: .3rem;
+}
+
+.credit-activity-heading h2 {
+    margin: 0;
+    color: #26342a;
+    font-size: 1.08rem;
+    font-weight: 680;
+}
+
+.credit-activity-filters {
+    display: flex;
+    align-items: center;
+    gap: .2rem;
+    padding: .2rem;
+    border-radius: 999px;
+    background: #f2f4ee;
+}
+
+.credit-filter {
+    padding: .45rem .7rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #6f796f;
+    font-size: .75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.credit-filter.active {
+    background: #fff;
+    color: #304532;
+    box-shadow: 0 1px 5px rgb(34 45 34 / 10%);
+}
+
+.activate-credit-button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.settings-preference-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.settings-warning {
+    padding: .8rem;
+    border-radius: .75rem;
+    background: #fff7e6;
+    color: #745a28 !important;
+}
+
+.settings-drawer-backdrop {
+    position: fixed;
+    z-index: 1100;
+    inset: 0;
+    display: flex;
+    justify-content: flex-end;
+    background: rgb(18 25 20 / 40%);
+}
+
+.settings-drawer {
+    width: min(100%, 25rem);
+    height: 100%;
+    overflow-y: auto;
+    padding: 1.5rem;
+    background: #fff;
+    box-shadow: -12px 0 35px rgb(20 30 20 / 15%);
+}
+
+.settings-drawer p {
+    color: #657166;
+    font-size: .9rem;
+    line-height: 1.65;
+}
+
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+    background: #121914;
+    color: #e4ebe3;
+}
+
+.balance-hero .balance-label,
+.balance-hero .balance-caption {
+    color: rgb(255 255 255 / 78%);
+}
+
+html[data-theme="dark"] .web-header,
+html[data-theme="dark"] .dashboard-panel,
+html[data-theme="dark"] .wallet-overview,
+html[data-theme="dark"] .empty-accounts,
+html[data-theme="dark"] .settings-drawer {
+    border-color: #2b382d;
+    background: #1b251e;
+    color: #e4ebe3;
+}
+
+html[data-theme="dark"] .web-brand,
+html[data-theme="dark"] .dashboard-heading h1,
+html[data-theme="dark"] .page-title-row h1,
+html[data-theme="dark"] .panel-heading h2,
+html[data-theme="dark"] .credit-activity-heading h2,
+html[data-theme="dark"] .wallet-total strong,
+html[data-theme="dark"] .transaction-copy strong,
+html[data-theme="dark"] .transaction-amount,
+html[data-theme="dark"] .transaction-details-list dd,
+html[data-theme="dark"] .empty-accounts h2 {
+    color: #e4ebe3;
+}
+
+html[data-theme="dark"] .page-intro,
+html[data-theme="dark"] .settings-panel p:not(.eyebrow),
+html[data-theme="dark"] .settings-drawer p,
+html[data-theme="dark"] .empty-state-inline,
+html[data-theme="dark"] .analytics-caption,
+html[data-theme="dark"] .transaction-details-list dt {
+    color: #a7b3a8;
+}
+
+html[data-theme="dark"] .bottom-nav {
+    background: rgb(27 37 30 / 96%);
+}
+
+html[data-theme="dark"] .bottom-nav .bottom-nav-item {
+    color: #b7c1b6;
+}
+
+html[data-theme="dark"] .bottom-nav .bottom-nav-item.active {
+    background: #d3ec7e;
+    color: #263323;
+}
+
+html[data-theme="dark"] .transaction-row,
+html[data-theme="dark"] .table > :not(caption) > * > * {
+    border-color: #2b382d;
+}
+
+html[data-theme="dark"] .transaction-row-button,
+html[data-theme="dark"] .transaction-detail-trigger {
+    color: #e4ebe3;
+}
+
+html[data-theme="dark"] .table {
+    --bs-table-color: #e4ebe3;
+    --bs-table-bg: transparent;
+    --bs-table-border-color: #2b382d;
+}
+
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .form-select {
+    border-color: #3a493d;
+    background-color: #121914;
+    color: #e4ebe3;
+}
+
+html[data-theme="dark"] .credit-account-details,
+html[data-theme="dark"] .credit-activity-filters,
+html[data-theme="dark"] .spending-bar-track {
+    border-color: #344236;
+    background: #202c23;
+}
+
+html[data-theme="dark"] .credit-filter.active {
+    background: #354437;
+    color: #e4ebe3;
+}
+
+html[data-theme="dark"] .settings-warning {
+    background: #3a3221;
+    color: #f0d99c !important;
+}
+
+html[data-theme="dark"] .transaction-detail-dialog,
+html[data-theme="dark"] .dialog-card {
+    border-color: #344236;
+    background: #1b251e;
+    color: #e4ebe3;
+}
+
+@media (max-width: 640px) {
+    .dashboard-heading h1 {
+        font-size: 1.8rem;
+    }
+
+    .page-title-row h1 {
+        font-size: 1.7rem;
+    }
+
+    .page-intro {
+        font-size: .88rem;
+        line-height: 1.45;
+    }
+
+    .eyebrow {
+        font-size: .62rem;
+    }
+
+    .dashboard-panel {
+        padding: .9rem;
+        border-radius: 1rem;
+    }
+
+    .panel-heading h2,
+    .credit-activity-heading h2 {
+        font-size: 1rem;
+    }
+
+    .balance-hero {
+        min-height: 0;
+        padding: 1.15rem;
+    }
+
+    .balance-amount {
+        font-size: clamp(1.8rem, 8vw, 2.4rem);
+    }
+
+    .account-carousel .bank-card {
+        min-height: 10.5rem;
+        padding: .95rem 1rem .85rem;
+    }
+
+    .account-carousel .card-topline strong {
+        font-size: .84rem;
+    }
+
+    .account-carousel .card-balance {
+        font-size: clamp(1.15rem, 5vw, 1.4rem);
+    }
+
+    .account-carousel .card-balance-label,
+    .account-carousel .card-footline {
+        font-size: .5rem;
+    }
+
+    .account-carousel .card-chip {
+        margin-top: .55rem;
+    }
+
+    .credit-activity-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .credit-activity-heading {
+        flex: 1 1 100%;
+    }
+
+    .credit-activity-filters {
+        max-width: 100%;
+    }
+
+    .credit-filter {
+        padding: .4rem .55rem;
+        font-size: .69rem;
+    }
+
+    .activate-credit-button {
+        padding: .45rem .65rem;
+        font-size: .75rem;
+    }
+
+    .settings-preference-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .transaction-details-list {
+        grid-template-columns: 5.5rem minmax(0, 1fr);
+    }
+}

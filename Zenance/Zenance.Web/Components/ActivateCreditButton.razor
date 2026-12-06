@@ -1,0 +1,71 @@
+﻿@using System.ComponentModel.DataAnnotations
+@using Microsoft.EntityFrameworkCore
+@using Zenance.Web.Data
+@inject IDbContextFactory<ZenanceIdentityDbContext> DbContextFactory
+
+<button class="btn btn-primary btn-sm activate-credit-btn" type="button" @onclick="() => _showForm = true">Activate credit</button>
+
+@if (_showForm)
+{
+	<div class="dialog-backdrop" @onclick="() => _showForm = false">
+		<section class="dialog-card" role="dialog" aria-modal="true" @onclick:stopPropagation="true">
+			<div class="panel-heading">
+				<div><p class="eyebrow">CREDIT</p><h2>Activate credit</h2></div>
+				<button type="button" class="dialog-close" aria-label="Close" @onclick="() => _showForm = false">×</button>
+			</div>
+			@if (!string.IsNullOrWhiteSpace(_error))
+			{
+				<div class="alert alert-warning" role="alert">@_error</div>
+			}
+			<EditForm Model="_limitInput" OnValidSubmit="SaveLimitAsync">
+				<DataAnnotationsValidator />
+				<label class="form-label" for="credit-limit">Credit limit (PHP)</label>
+				<InputNumber id="credit-limit" class="form-control" @bind-Value="_limitInput.Limit" step="0.01" />
+				<ValidationMessage For="@(() => _limitInput.Limit)" />
+				<div class="inline-actions mt-3">
+					<button class="btn btn-primary" type="submit">Save limit</button>
+					<button class="btn btn-outline-secondary" type="button" @onclick="() => _showForm = false">Cancel</button>
+				</div>
+			</EditForm>
+		</section>
+	</div>
+}
+
+@code {
+	private bool _showForm;
+	private string? _error;
+	private CreditLimitInput _limitInput = new();
+
+	[Parameter, EditorRequired]
+	public int AccountId { get; set; }
+
+	[Parameter]
+	public EventCallback OnChanged { get; set; }
+
+	private async Task SaveLimitAsync()
+	{
+		var amount = _limitInput.Limit;
+		if (amount <= 0 || amount > 999999999999.99m || amount != decimal.Round(amount, 2))
+		{
+			_error = "Enter a credit limit greater than zero with no more than two decimal places.";
+			return;
+		}
+
+		await using var db = await DbContextFactory.CreateDbContextAsync();
+		var account = await db.BankAccounts.FindAsync(AccountId);
+		if (account is null) { _error = "This account no longer exists."; return; }
+		if (account.CreditLimit.HasValue) { _error = "Credit has already been activated for this account."; return; }
+
+		account.CreditLimit = amount;
+		await db.SaveChangesAsync();
+		_showForm = false;
+		_error = null;
+		await OnChanged.InvokeAsync();
+	}
+
+	private sealed class CreditLimitInput
+	{
+		[Range(typeof(decimal), "0.01", "999999999999.99")]
+		public decimal Limit { get; set; }
+	}
+}

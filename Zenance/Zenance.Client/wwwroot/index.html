@@ -33,6 +33,16 @@
         <a href="." class="reload">Reload</a>
         <span class="dismiss">🗙</span>
     </div>
+    <!--<script>
+        window.zenanceTheme = {
+            get: () => localStorage.getItem('zenance-theme') || 'light',
+            set: theme => {
+                document.documentElement.dataset.theme = theme;
+                localStorage.setItem('zenance-theme', theme);
+            }
+        };
+        document.documentElement.dataset.theme = window.zenanceTheme.get();
+    </script>-->
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
     <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
 </body>

@@ -41,6 +41,21 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<ZenanceIdentityDbContext>();
     await dbContext.Database.MigrateAsync();
+    var seedEmail = app.Configuration["Seed:Email"];
+    var seedPassword = app.Configuration["Seed:Password"];
+    if (!string.IsNullOrWhiteSpace(seedEmail) && !string.IsNullOrWhiteSpace(seedPassword))
+    {
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        if (await userManager.FindByEmailAsync(seedEmail) is null)
+        {
+            var user = new IdentityUser { UserName = seedEmail, Email = seedEmail, EmailConfirmed = true };
+            var result = await userManager.CreateAsync(user, seedPassword);
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join(", ", result.Errors.Select(e => e.Description)));
+            }
+        }
+    }
 }
 
 if (!app.Environment.IsDevelopment())

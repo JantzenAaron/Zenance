@@ -18,11 +18,17 @@ else
 	<p class="back-link"><a href="/accounts">← Bank accounts</a></p>
 	<h1 class="account-detail-title">@_account.Name</h1>
 	<h2 class="account-activity-title">Account activity</h2>
+	<div class="account-activity-filters-row">
 	<nav class="account-activity-filters" aria-label="Transaction list">
 		<button type="button" class="@(_transactionView == TransactionView.All ? "selected" : "")" @onclick="() => SetTransactionView(TransactionView.All)">All activity</button>
 		<button type="button" class="@(_transactionView == TransactionView.Debit ? "selected" : "")" @onclick="() => SetTransactionView(TransactionView.Debit)">Debit</button>
 		<button type="button" class="@(_transactionView == TransactionView.Credit ? "selected" : "")" @onclick="() => SetTransactionView(TransactionView.Credit)">Credit</button>
 	</nav>
+	@if (_account.CreditLimit is null)
+	{
+		<ActivateCreditButton AccountId="AccountId" OnChanged="OnCreditActivityChangedAsync" />
+	}
+</div>
 	<CreditFacilityPanel @key="_accountRefreshVersion" AccountId="AccountId" OnChanged="OnCreditActivityChangedAsync" />
 
 	@if (!string.IsNullOrWhiteSpace(_message))
@@ -805,10 +811,12 @@ else
 	private static string Currency(decimal amount) => amount.ToString("C2", PhilippineCulture);
 
 	private async Task OnCreditActivityChangedAsync()
-	{
-		_accountRefreshVersion++;
-		await LoadAccountAsync();
-	}
+{
+	_notification = "Credit facility activated.";
+	_notificationVersion++;
+	_accountRefreshVersion++;
+	await LoadAccountAsync();
+}
 
 	private sealed class ActivityRow
 	{
